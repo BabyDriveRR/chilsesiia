@@ -143,7 +143,8 @@ async function staffById(id: string) {
   return r.ok && r.data?.[0] ? r.data[0] : null;
 }
 async function executorChats(): Promise<number[]> {
-  const r = await db(`staff?role=eq.executor&active=eq.true&tg_chat_id=not.is.null&select=tg_chat_id`);
+  // роботи беруть усі в команді: власник, менеджери й виконавці
+  const r = await db(`staff?active=eq.true&tg_chat_id=not.is.null&select=tg_chat_id`);
   return r.ok ? r.data.map((x: any) => x.tg_chat_id) : [];
 }
 // кому з команди слати службові сповіщення: ADMIN_CHAT_ID + підключені власник і менеджери
@@ -175,7 +176,7 @@ async function staffJobs(chat: number, me: any, kind: "mine" | "free") {
   const list = r.ok ? r.data : [];
   if (!list.length) return send(chat, kind === "mine" ? "У тебе поки немає робіт." : "Вільних робіт зараз немає. Щойно менеджер затвердить нову — я напишу 🔔", undefined, { reply_markup: STAFF_MENU });
   await send(chat, kind === "mine" ? `📋 <b>Твої роботи</b> (${list.length})` : `🆕 <b>Вільні роботи</b> (${list.length})`, undefined, { reply_markup: STAFF_MENU });
-  for (const o of list) await send(chat, (kind === "mine" ? `▶️ ${STAGES[o.status]}\n` : "") + jobCard(o), me.role === "executor" && kind === "free" ? takeKb(o) : undefined);
+  for (const o of list) await send(chat, (kind === "mine" ? `▶️ ${STAGES[o.status]}\n` : "") + jobCard(o), kind === "free" ? takeKb(o) : undefined);
 }
 async function linkStaff(chat: number, code: string, from: any) {
   const r = await db(`staff?tg_code=eq.${code}&active=eq.true&select=${STAFF_COLS}`);
@@ -184,7 +185,7 @@ async function linkStaff(chat: number, code: string, from: any) {
   await db(`staff?tg_chat_id=eq.${chat}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ tg_chat_id: null }) });
   await db(`staff?id=eq.${s.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ tg_chat_id: chat, tg_code: null }) });
   await setState(chat, {});
-  const exec = s.role === "executor";
+  const exec = s.role !== "owner";
   await send(chat, `👋 ${esc(s.name)}, тебе підключено до команди Чілсесії (${ROLE_NAME[s.role]}).\n\n` +
     (exec ? "Сюди приходитимуть нові затверджені роботи — хто перший натисне «✋ Беру», той її й веде. Кнопки нижче: твої роботи і вільні." : "Сюди приходитимуть сповіщення про нові заявки та про те, хто взяв роботу."),
     undefined, exec ? { reply_markup: STAFF_MENU } : { reply_markup: MENU });
@@ -431,7 +432,7 @@ async function onMessage(m: any) {
     if (payload && await deepLink(chat, payload, from)) return;
     await setState(chat, {});
     const me = await staffByChat(chat);
-    if (me?.role === "executor") return send(chat, `👋 ${esc(me.name)}, ти в команді Чілсесії (виконавець). Нові роботи приходитимуть сюди.`, undefined, { reply_markup: STAFF_MENU });
+    if (me && me.role !== "owner") return send(chat, `👋 ${esc(me.name)}, ти в команді Чілсесії (${ROLE_NAME[me.role]}). Нові роботи приходитимуть сюди.`, undefined, { reply_markup: STAFF_MENU });
     return send(chat, welcome(from.first_name || "друже"), undefined, { reply_markup: MENU });
   }
   if (text === "/myid") return send(chat, `Твій Telegram ID: <code>${chat}</code>`);
@@ -496,7 +497,7 @@ async function onCallback(q: any) {
   if (data.startsWith("tk:")) {
     const id = data.slice(3);
     const me = await staffByChat(chat);
-    if (!me || me.role !== "executor" || !UUID.test(id)) return send(chat, "Ця кнопка — для виконавців команди.");
+    if (!me || !UUID.test(id)) return send(chat, "Ця кнопка — для команди Чілсесії.");
     const r = await db(`orders?id=eq.${id}&approved=is.true&executor_id=is.null&archived=is.false&select=${JOB_COLS}`, {
       method: "PATCH", headers: { Prefer: "return=representation" },
       body: JSON.stringify({ executor_id: me.id, taken_at: new Date().toISOString(), taken_via: "bot" }),

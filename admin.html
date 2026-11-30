@@ -52,6 +52,8 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-botto
 .ex{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(199,155,255,.14);color:#c79bff;margin-left:6px;vertical-align:1px}
 .ex.no{background:rgba(255,181,71,.14);color:var(--warn)}
 .team{display:grid;gap:10px}
+.rate{width:100%;border-collapse:collapse;font-size:15px}.rate th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);font-weight:700;padding:8px 10px}.rate td{padding:12px 10px;border-top:1px solid var(--line)}.rate td.n{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.rate th.n{text-align:right}
+.rk{display:inline-flex;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;font-weight:800;background:var(--s3);font-size:14px}.rk.g1{background:var(--acc);color:var(--on-acc)}
 .addst{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto auto;gap:8px;margin-top:12px;align-items:end}
 @media(max-width:760px){.addst{grid-template-columns:1fr 1fr}.demo .btn{display:flex;margin:8px 0 0!important}}
 .tm{background:var(--s2);border-radius:14px;padding:12px;display:grid;gap:8px}
@@ -203,6 +205,7 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
       <a href="#orders" data-roles="owner manager">ICON:list Заявки<span class="badge nNew"></span></a>
       <a href="#jobs" data-roles="executor">ICON:list Роботи<span class="badge nFree"></span></a>
       <a href="#deadlines" data-roles="owner manager">ICON:cal Дедлайни<span class="badge nLate"></span></a>
+      <a href="#team" data-roles="owner manager">ICON:team Команда</a>
       <a href="#finance" data-roles="owner">ICON:money Фінанси</a>
       <a href="#settings">ICON:gear Налаштування</a>
     </nav>
@@ -228,6 +231,17 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
       <div class="top"><h1>Мої роботи</h1><button class="btn ghost sm" id="refreshJobs" type="button">↻ Оновити</button></div>
       <div class="kpis" id="jobK"></div>
       <div id="jobsBox"></div>
+    </section>
+
+    <!-- КОМАНДА: рейтинг і хто за що відповідає -->
+    <section data-view="team">
+      <div class="top"><h1>Команда</h1></div>
+      <div class="panel" style="margin-bottom:14px">
+        <h3>Рейтинг</h3>
+        <div style="overflow-x:auto"><table class="rate" id="rate"></table></div>
+        <p class="small" style="margin-top:8px">Завершена робота — етап «Готово». Прострочено — активні роботи, де минув дедлайн здачі.</p>
+      </div>
+      <div id="whoDoes"></div>
     </section>
 
     <!-- ДЕДЛАЙНИ -->
@@ -290,6 +304,10 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
         <div class="panel">
           <h3>Мій профіль</h3>
           <dl class="kv" id="meInfo"></dl>
+          <div data-roles="owner" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px;align-items:end">
+            <div><label for="myName">Ім'я в команді й рейтингу</label><input id="myName" maxlength="60"></div>
+            <button class="btn ghost sm" type="button" id="myNameSave" style="min-height:44px">Зберегти ім'я</button>
+          </div>
           <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px;align-items:end" data-live="1">
             <div><label for="myPw">Новий пароль</label><input id="myPw" type="password" autocomplete="new-password" minlength="8" placeholder="від 8 символів"></div>
             <button class="btn ghost sm" type="button" id="myPwSave" style="min-height:44px">Змінити пароль</button>
@@ -338,6 +356,7 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
   <a href="#orders" data-roles="owner manager">ICON:list<span>Заявки</span><span class="badge nNew"></span></a>
   <a href="#jobs" data-roles="executor">ICON:list<span>Роботи</span><span class="badge nFree"></span></a>
   <a href="#deadlines" data-roles="owner manager">ICON:cal<span>Дедлайни</span><span class="badge nLate"></span></a>
+  <a href="#team" data-roles="owner manager">ICON:team<span>Команда</span></a>
   <a href="#finance" data-roles="owner">ICON:money<span>Фінанси</span></a>
   <a href="#settings">ICON:gear<span>Ще</span></a>
 </nav>
@@ -366,6 +385,7 @@ const SHORT  = ["Нова","Передоплата","Планування","У �
 
 const ICONS = {
   list:'<path d="M4 6h16M4 12h16M4 18h10"/>',
+  team:'<path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6"/>',
   cal:'<path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/>',
   money:'<path d="M3 7h18v10H3zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 10v4M18 10v4"/>',
   gear:'<path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4.4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4.4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/>'
@@ -585,6 +605,7 @@ function openOrder(id){
         <button class="btn ghost sm" type="button" id="dExSave">Зберегти</button>
         ${o.approved?`<span class="okc small" style="align-self:center">✓ Затверджено ${o.approved_at?new Date(o.approved_at).toLocaleDateString("uk-UA"):""}${o.executor_id?"":" · чекає, поки хтось візьме"}</span>${o.executor_id?"":`<button class="btn ghost sm" type="button" id="dUnapprove">Зняти з розсилки</button>`}`
           :`<button class="btn acc sm" type="button" id="dApprove">✅ Затвердити й відправити виконавцям</button>`}
+        ${o.executor_id?"":`<button class="btn ghost sm" type="button" id="dTakeMe">🙋 Взяти собі</button>`}
       </div>
       <p class="small" style="margin-top:8px">Після затвердження всі виконавці отримують роботу в Telegram (без контактів клієнта й цін) — хто перший натисне «Беру», той і веде. Або признач виконавця сам(а).</p>
     </div>
@@ -639,6 +660,9 @@ function openOrder(id){
   if($("dApprove")) $("dApprove").onclick = async ()=>{ const patch={...exPatch(), approved:true, approved_at:new Date().toISOString()};
     if(!patch.deadline){ toast("Спершу вкажи дедлайн здачі"); return; }
     if(await DB.update(o.id,patch)){ toast(patch.executor_id||o.executor_id?"Затверджено, виконавця призначено":"Відправлено виконавцям у Telegram"); refreshAll(); openOrder(o.id); } };
+  if($("dTakeMe")) $("dTakeMe").onclick = async ()=>{ const patch={ executor_id:ME.id, taken_at:new Date().toISOString(), taken_via:"self", approved:true, approved_at:o.approved_at||new Date().toISOString(), deadline:$("dDl").value||deadlineOf(o) };
+    if(isOwner()) patch.executor_pay = 0;
+    if(await DB.update(o.id,patch)){ toast("Робота твоя"); refreshAll(); openOrder(o.id); } };
   if($("dUnapprove")) $("dUnapprove").onclick = async ()=>{ if(await DB.update(o.id,{approved:false,approved_at:null})){ toast("Знято з розсилки"); refreshAll(); openOrder(o.id); } };
   $("steps").onclick = async e=>{ const b=e.target.closest("[data-st]"); if(!b) return; if(await DB.update(o.id,{status:+b.dataset.st})){ refreshAll(); openOrder(o.id); flash("svSt"); } };
   const setStatus = async (st, note) => {
@@ -754,9 +778,30 @@ $("team").addEventListener("click", async e=>{ const b=e.target.closest("[data-t
 });
 function renderProfile(){
   const link = !ME.tg_chat_id && ME.tg_code ? tgLinkFor(ME.tg_code) : "";
+  if($("myName") && document.activeElement!==$("myName")) $("myName").value = ME.name;
   $("meInfo").innerHTML = `<dt>Ім'я</dt><dd>${esc(ME.name)}</dd><dt>Роль</dt><dd>${ROLE_NAME[ME.role]}</dd><dt>Пошта</dt><dd>${esc(ME.email||"—")}</dd><dt>Telegram</dt><dd>${ME.tg_chat_id?'<span class="okc">підключено</span>':link?`<a href="${esc(link)}" target="_blank" rel="noopener">Підключити</a>`:"не підключено — попроси посилання у власника"}</dd>`;
 }
+$("myNameSave").onclick = async ()=>{ const n=$("myName").value.trim(); if(!n) return; if(await DB.staffSave({id:ME.id,name:n})){ ME.name=n; const m=STAFF.find(x=>x.id===ME.id); if(m) m.name=n; $("whoName").firstChild.textContent=n; toast("Збережено"); refreshAll(); } };
 $("myPwSave").onclick = async ()=>{ const v=$("myPw").value; if(v.length<8){ toast("Від 8 символів"); return; } if(!LIVE){ toast("У демо не працює"); return; } const { error } = await sb.auth.updateUser({ password:v }); if(error) toast("Не вдалося: "+error.message); else { $("myPw").value=""; toast("Пароль змінено"); } };
+
+/* ---------- Команда: рейтинг і хто за що відповідає ---------- */
+function renderTeamPage(){
+  if(!$("rate")) return;
+  const mStart = iso(new Date(today().getFullYear(), today().getMonth(), 1));
+  const people = STAFF.filter(x=>x.active!==false || orders.some(o=>o.executor_id===x.id));
+  const rows = people.map(x=>{ const mine = orders.filter(o=>o.executor_id===x.id && !o.archived);
+    const done = mine.filter(o=>o.status===LAST), act = mine.filter(o=>o.status<LAST);
+    return { x, done:done.length, month:done.filter(o=>(o.done_at||o.updated_at||"").slice(0,10)>=mStart).length, act:act.length,
+      late:act.filter(o=>{ const d=daysTo(deadlineOf(o)); return d!==null&&d<0; }).length, list:act.sort((a,b)=>(deadlineOf(a)||"9999").localeCompare(deadlineOf(b)||"9999")) }; })
+    .sort((a,b)=>b.done-a.done||b.month-a.month||b.act-a.act);
+  $("rate").innerHTML = `<thead><tr><th>#</th><th>Хто</th><th class="n">Завершено</th><th class="n">Цього місяця</th><th class="n">В роботі</th><th class="n">Прострочено</th></tr></thead><tbody>`
+    + rows.map((r,i)=>`<tr><td><span class="rk ${i===0&&r.done?"g1":""}">${i+1}</span></td><td><b>${esc(r.x.name)}</b>${r.x.id===ME.id?" (я)":""}<div class="small mut">${ROLE_NAME[r.x.role]}</div></td><td class="n">${r.done}</td><td class="n">${r.month}</td><td class="n">${r.act}</td><td class="n" style="${r.late?"color:var(--acc)":""}">${r.late}</td></tr>`).join("") + `</tbody>`;
+  const free = orders.filter(o=>active(o)&&!o.executor_id).sort((a,b)=>(deadlineOf(a)||"9999").localeCompare(deadlineOf(b)||"9999"));
+  const grp = (title, list, empty) => `<div class="grp"><h3>${title} <span class="pill">${list.length}</span></h3>${list.length?`<div class="list">${list.map(rowHtml).join("")}</div>`:`<div class="empty">${empty}</div>`}</div>`;
+  $("whoDoes").innerHTML = rows.filter(r=>r.x.active!==false).map(r=>grp(`${esc(r.x.name)}${r.x.id===ME.id?" (я)":""} відповідає за`, r.list, "Активних робіт немає")).join("")
+    + grp("Ніхто ще не взяв", free, "Усі роботи розподілені 👍");
+}
+$("whoDoes").addEventListener("click", e=>{ const r=e.target.closest("[data-id]"); if(r) openOrder(r.dataset.id); });
 
 /* ---------- Роботи (виконавець) ---------- */
 function jobHtml(j, kind){
@@ -789,8 +834,8 @@ function applyRole(){
 }
 
 /* ---------- Роутинг і старт ---------- */
-const VIEWS=["orders","jobs","deadlines","finance","settings"];
-const ALLOWED = { owner:["orders","deadlines","finance","settings"], manager:["orders","deadlines","settings"], executor:["jobs","settings"] };
+const VIEWS=["orders","jobs","deadlines","team","finance","settings"];
+const ALLOWED = { owner:["orders","deadlines","team","finance","settings"], manager:["orders","deadlines","team","settings"], executor:["jobs","settings"] };
 function route(){
   const ok = ALLOWED[ME.role]||["settings"], h = location.hash.slice(1);
   const v = ok.includes(h) ? h : ok[0];
@@ -799,7 +844,7 @@ function route(){
   if(openId) closeOrder();
   window.scrollTo(0,0);
 }
-function refreshAll(){ renderProfile(); if(ME.role==="executor"){ renderJobs(); return; } renderKpis(); renderList(); renderDeadlines(); if(isOwner()){ renderFinance(); renderTeam(); } }
+function refreshAll(){ renderProfile(); if(ME.role==="executor"){ renderJobs(); return; } renderKpis(); renderList(); renderDeadlines(); renderTeamPage(); if(isOwner()){ renderFinance(); renderTeam(); } }
 window.addEventListener("hashchange",route);
 $("refresh").onclick = async ()=>{ await DB.load(); await DB.loadTeam(); refreshAll(); toast("Оновлено"); };
 

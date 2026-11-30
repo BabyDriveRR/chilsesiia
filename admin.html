@@ -277,13 +277,13 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
         </div>
         <div class="panel">
           <h3>Розподіл доходу</h3>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div><label for="spM">Маркетинг (реклама, соцмережі), %</label><input id="spM" type="number" min="0" max="100" step="1"></div>
-            <div><label for="spE">Виконавцю за замовчуванням, %</label><input id="spE" type="number" min="0" max="100" step="1"></div>
-          </div>
-          <p class="small" id="spHint" style="margin-top:10px"></p>
-          <button class="btn ghost sm" type="button" id="spSave" style="margin-top:10px">Зберегти</button>
-          <p class="small" style="margin-top:10px">Коли призначаєш виконавця, його оплата підставляється як цей відсоток від вартості — її можна змінити в картці заявки. Якщо роботу ведеш сама, частка виконавця твоя.</p>
+          <div><label for="spM">Маркетинг (реклама, соцмережі), % від кожного платежу</label><input id="spM" type="number" min="0" max="100" step="1" style="max-width:140px"></div>
+          <h3 style="margin-top:18px">Ставки виконавцям</h3>
+          <p class="small" style="margin-bottom:8px">Скільки отримує виконавець за кожну послугу. Для пакетів (курсова, диплом, МАН) — фіксована сума за всю роботу; послуги, що входять у пакет, окремо не оплачуються.</p>
+          <div class="tax" id="rates"></div>
+          <p class="small" id="ratesHint" style="margin-top:10px"></p>
+          <button class="btn ghost sm" type="button" id="spSave" style="margin-top:12px">Зберегти</button>
+          <p class="small" style="margin-top:10px">Коли призначаєш виконавця, його оплата рахується за цими ставками — її можна змінити в картці заявки. Якщо роботу ведеш сама, ця сума твоя.</p>
         </div>
       </div>
       <div class="fin" style="margin-bottom:14px">
@@ -404,7 +404,16 @@ const rnd = (n, A="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789") =
 const autoDeadline = defense => { if(!defense) return null; const d=new Date(defense), t=today(); const w=new Date(d.getTime()-7*864e5), tm=new Date(t.getTime()+864e5); const x = w>tm?w:tm; return iso(x>d?d:x); };
 const deadlineOf = o => o.deadline || autoDeadline(o.defense);
 const staffName = id => (STAFF.find(x=>x.id===id)||{}).name || (id===ME.id?ME.name:"виконавець");
-const execPayDefault = o => Math.round((o.total||0)*(SPLIT.executor||0)/100/10)*10;
+// послуги (як на сайті) і ставки виконавцям за замовчуванням — власник змінює їх у «Налаштуваннях»
+const SVC = [
+  ["Супровід курсової",1800,"fix",700],["Супровід дипломної / магістерської",4500,"fix",1800],["Супровід проєкту / МАН",1500,"fix",600],
+  ["Онлайн-консультація",400,"hr",200],["Редагування з коментарями",25,"page",10],["Оформлення за ДСТУ і методичкою",15,"page",6],
+  ["Практична частина і статистика",500,"hr",250],["Перевірка на унікальність і ШІ",120,"fix",0],["Репетитор з предмета",350,"hr",200],["Есе і твори: навчимо писати",250,"fix",120]
+];
+const UNIT_SHORT = { fix:"", page:"/стор.", hr:"/год" };
+const rateOf = t => { const sv = SVC.find(x=>String(t||"").startsWith(x[0])); if(!sv) return 0; const r = (SPLIT.rates||{})[sv[0]]; return r==null ? sv[3] : +r; };
+const execPayDefault = o => { const it = itemsArr(o), pkg = it.some(i=>/^Супровід/.test(i.t||"") && i.p>0);
+  return it.reduce((s,i)=>{ if(pkg && !(i.p>0)) return s; return s + rateOf(i.t)*(i.u==="fix"||!i.u?1:(+i.q||1)); },0); };
 
 function seed(){
   const t = today(), d = n => iso(new Date(t.getTime()+n*864e5)), at = n => new Date(t.getTime()-n*864e5+10*36e5).toISOString();
@@ -570,7 +579,7 @@ function openOrder(id){
         <div><label for="dEx">Виконавець</label><select id="dEx"><option value="">— не призначено —</option>${STAFF.filter(x=>x.active!==false).map(x=>`<option value="${esc(x.id)}" ${x.id===o.executor_id?"selected":""}>${esc(x.name)}${x.id===ME.id?" (я)":""} · ${ROLE_NAME[x.role].toLowerCase()}${x.role==="executor"&&!x.tg_chat_id?" · без Telegram":""}</option>`).join("")}</select>
           ${o.executor_id&&o.taken_at?`<p class="small" style="margin-top:4px">${o.taken_via==="admin"?"Призначено":"Взяв(-ла) сам(а)"} ${new Date(o.taken_at).toLocaleDateString("uk-UA")}${o.taken_via==="bot"?" у боті":""}</p>`:""}</div>
       </div>
-      ${isOwner()?`<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:10px"><div><label for="dPay">Оплата виконавцю, ₴ <span class="mut" style="font-weight:500">(${SPLIT.executor}% = ${fmt(execPayDefault(o))})</span></label><input id="dPay" type="number" min="0" step="10" value="${o.executor_pay||0}"></div><button class="btn ghost sm" type="button" id="dPayAuto" style="min-height:44px">${SPLIT.executor}%</button></div>
+      ${isOwner()?`<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:10px"><div><label for="dPay">Оплата виконавцю, ₴ <span class="mut" style="font-weight:500">(за ставками: ${fmt(execPayDefault(o))})</span></label><input id="dPay" type="number" min="0" step="10" value="${o.executor_pay||0}"></div><button class="btn ghost sm" type="button" id="dPayAuto" style="min-height:44px">За ставками</button></div>
       <div class="split3" style="margin-top:10px" id="dSplit"></div>`:""}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
         <button class="btn ghost sm" type="button" id="dExSave">Зберегти</button>
@@ -719,12 +728,17 @@ function renderTeam(){
       ${x.email?`<button class="btn ghost sm" type="button" data-tm="pw" data-id="${esc(x.id)}">${x.user_id?"Новий пароль":"Створити вхід в адмінку"}</button>`:""}
       <button class="btn ghost sm" type="button" data-tm="act" data-id="${esc(x.id)}">${x.active===false?"Увімкнути":"Вимкнути"}</button>
       <button class="btn ghost sm" type="button" data-tm="del" data-id="${esc(x.id)}" style="color:var(--acc)">Видалити</button></div>`}</div>`).join("");
-  $("spM").value = SPLIT.marketing; $("spE").value = SPLIT.executor; spHint();
+  $("spM").value = SPLIT.marketing;
+  $("rates").innerHTML = SVC.map((x,i)=>`<div style="align-items:center"><span>${esc(x[0])} <span class="mut">· ціна ${fmt(x[1])}${UNIT_SHORT[x[2]]}</span></span><span style="display:flex;align-items:center;gap:6px"><input type="number" min="0" step="10" data-rate="${i}" value="${rateOf(x[0])}" style="width:100px;min-height:38px;text-align:right"> ₴${UNIT_SHORT[x[2]]}</span></div>`).join("");
+  ratesHint();
 }
-function spHint(){ const m=+$("spM").value||0, e=+$("spE").value||0, t=1800;
-  $("spHint").innerHTML = `Приклад для курсової ${fmt(t)}: маркетинг ${fmt(t*m/100)}, виконавцю ${fmt(t*e/100)}, податки ~${fmt(t*0.06)}, тобі ~<b>${fmt(t*(100-m-e-6)/100)}</b> (${100-m-e-6}%). Якщо робиш сама — тобі ~${fmt(t*(100-m-6)/100)}.`; }
-$("spM").oninput = spHint; $("spE").oninput = spHint;
-$("spSave").onclick = async ()=>{ const v={marketing:Math.min(100,Math.max(0,+$("spM").value||0)), executor:Math.min(100,Math.max(0,+$("spE").value||0))}; if(v.marketing+v.executor>94){ toast("Разом забагато — нічого не лишиться"); return; } if(await DB.saveSplit(v)){ toast("Збережено"); refreshAll(); } };
+
+function ratesHint(){ const m=+$("spM").value||0, g=n=>+(document.querySelector(`[data-rate="${n}"]`)?.value||0);
+  $("ratesHint").innerHTML = [[0,"Курсова"],[1,"Диплом"]].map(([n,t])=>{ const p=SVC[n][1], e=g(n), mk=p*m/100, tx=p*0.06; return `${t} ${fmt(p)}: виконавцю ${fmt(e)}, маркетинг ${fmt(mk)}, податки ~${fmt(tx)} → <b>тобі ~${fmt(p-e-mk-tx)}</b> (сама — ~${fmt(p-mk-tx)})`; }).join("<br>"); }
+document.addEventListener("input",e=>{ if(e.target.matches("[data-rate],#spM")) ratesHint(); });
+$("spSave").onclick = async ()=>{ const rates={}; document.querySelectorAll("[data-rate]").forEach(el=>{ rates[SVC[+el.dataset.rate][0]] = Math.max(0,+el.value||0); });
+  const v={ ...SPLIT, marketing:Math.min(60,Math.max(0,+$("spM").value||0)), rates }; delete v.executor;
+  if(await DB.saveSplit(v)){ toast("Збережено"); refreshAll(); } };
 $("addStaff").addEventListener("submit", async e=>{ e.preventDefault();
   const row = { name:$("nsName").value.trim(), email:$("nsEmail").value.trim().toLowerCase()||null, role:$("nsRole").value };
   if(!row.name) return;

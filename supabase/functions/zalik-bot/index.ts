@@ -1,0 +1,484 @@
+// =====================================================================
+// Чілсесія — Telegram-бот (Supabase Edge Function «zalik-bot»)
+// Обробляє: 1) оновлення від Telegram (webhook), 2) події з бази (нова заявка, зміна етапу/оплати).
+// Секрети (Supabase → Edge Functions → Secrets):
+//   TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, DB_HOOK_SECRET, ADMIN_CHAT_ID,
+//   SITE_URL, PAY_NAME, PAY_IBAN, PAY_CODE
+// SUPABASE_URL і SUPABASE_SERVICE_ROLE_KEY Supabase додає сам.
+// =====================================================================
+
+const env = (k: string, d = "") => Deno.env.get(k) ?? d;
+const cfg = () => ({
+  token: env("TELEGRAM_BOT_TOKEN"),
+  hookSecret: env("TELEGRAM_WEBHOOK_SECRET"),
+  dbSecret: env("DB_HOOK_SECRET"),
+  admin: env("ADMIN_CHAT_ID"),
+  sbUrl: env("SUPABASE_URL").replace(/\/$/, ""),
+  sbKey: env("SUPABASE_SERVICE_ROLE_KEY"),
+  site: env("SITE_URL").replace(/\/$/, ""),
+  fn: env("FUNCTION_NAME", "zalik-bot"),
+  pay: { name: env("PAY_NAME"), iban: env("PAY_IBAN"), code: env("PAY_CODE") },
+});
+
+// ---------- Дані (ті самі, що на сайті) ----------
+type Svc = { id: string; g: string; t: string; p: number; u: "fix" | "page" | "hr" };
+const S: Svc[] = [
+  { id: "cons", g: "all", t: "Онлайн-консультація", p: 400, u: "hr" },
+  { id: "kurs", g: "uni", t: "Супровід курсової", p: 1800, u: "fix" },
+  { id: "dipl", g: "uni", t: "Супровід дипломної / магістерської", p: 4500, u: "fix" },
+  { id: "edit", g: "uni", t: "Редагування з коментарями", p: 25, u: "page" },
+  { id: "form", g: "all", t: "Оформлення за ДСТУ і методичкою", p: 15, u: "page" },
+  { id: "calc", g: "uni", t: "Практична частина і статистика", p: 500, u: "hr" },
+  { id: "plag", g: "all", t: "Перевірка на унікальність і ШІ", p: 120, u: "fix" },
+  { id: "tutor", g: "sch", t: "Репетитор з предмета", p: 350, u: "hr" },
+  { id: "man", g: "sch", t: "Супровід проєкту / МАН", p: 1500, u: "fix" },
+  { id: "essay", g: "sch", t: "Есе і твори: навчимо писати", p: 250, u: "fix" },
+];
+const byId = Object.fromEntries(S.map((s) => [s.id, s]));
+const UNIT = { fix: "", page: "/стор.", hr: "/год" } as const;
+const DEF = { fix: 1, page: 20, hr: 1 } as const;
+const LEVELS = ["Школяр", "Коледж", "Бакалавр", "Магістр"];
+const STAGES = [
+  "Оформлення замовлення", "Передоплата 50%", "Планування роботи", "Погодження з керівником",
+  "Проводиться дослідження", "Допомога з роботою", "Перевірка і редагування", "Готово до захисту",
+];
+const REDO = 6;
+const UNIQ = ["від 50%", "від 60%", "від 70%", "від 80%", "від 90%"];
+const TOOLS = ["Підбір методик і тестів", "Складання анкети", "Онлайн-опитування (Google Forms)", "Статистична обробка (Statistica 8, jamovi, JASP)", "Таблиці й діаграми"];
+const RESEARCH: Record<string, string> = { none: "немає", self: "проводить сам, без допомоги", help: "проводить сам, потрібна допомога з інструментами" };
+
+// ---------- Утиліти ----------
+const esc = (s: unknown) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!));
+const fmt = (n: number) => Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " ₴";
+const today = () => { const d = new Date(Date.now() + 2 * 36e5); d.setUTCHours(0, 0, 0, 0); return d; }; // Київ ≈ UTC+2
+const parseDate = (t: string): string | null => {
+  const m = t.trim().match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2}|\d{4})$/);
+  if (!m) return null;
+  const y = m[3].length === 2 ? 2000 + +m[3] : +m[3], mo = +m[2], d = +m[1];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return dt.toISOString().slice(0, 10);
+};
+const dmy = (iso?: string | null) => iso ? iso.slice(0, 10).split("-").reverse().join(".") : "—";
+const daysTo = (iso: string) => Math.round((new Date(iso + "T00:00:00Z").getTime() - today().getTime()) / 864e5);
+const newNo = () => String(100000 + Math.floor(Math.random() * 900000));
+
+// QR / посилання на оплату за Правилами НБУ (версія 002, Win1251, Base64URL)
+const W1251: Record<number, number> = { 0x401: 0xA8, 0x451: 0xB8, 0x404: 0xAA, 0x454: 0xBA, 0x406: 0xB2, 0x456: 0xB3, 0x407: 0xAF, 0x457: 0xBF, 0x490: 0xA5, 0x491: 0xB4, 0x2116: 0xB9, 0x2019: 0x92, 0x2BC: 0x92, 0xAB: 0xAB, 0xBB: 0xBB, 0x2013: 0x96, 0x2014: 0x97 };
+const cp1251 = (s: string) => { const o: number[] = []; for (const ch of s) { const c = ch.codePointAt(0)!; o.push(c < 128 ? c : (c >= 0x410 && c <= 0x44F) ? c - 0x350 : (W1251[c] || 63)); } return o; };
+const b64url = (b: number[]) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export const nbuUrl = (amount: number, purpose: string) => {
+  const p = cfg().pay;
+  return "https://bank.gov.ua/qr/" + b64url(cp1251(["BCD", "002", "2", "UCT", "", p.name, p.iban.replace(/\s/g, ""), "UAH" + Math.round(amount), p.code, "", "", purpose.slice(0, 140)].map((l) => l + "\r\n").join("")));
+};
+const payPurpose = (no: string, part: string) => `Оплата консультаційних послуг згідно з договором-офертою, замовлення №${no}, ${part}, без ПДВ`;
+const payReady = () => { const p = cfg().pay; return !!(p.name && p.iban && p.code); };
+
+// ---------- Telegram API ----------
+async function tg(method: string, body: Record<string, unknown>) {
+  const r = await fetch(`https://api.telegram.org/bot${cfg().token}/${method}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!j.ok) console.error("tg", method, JSON.stringify(j).slice(0, 300));
+  return j;
+}
+type Kb = { text: string; callback_data?: string; url?: string }[][];
+const send = (chat: number | string, text: string, kb?: Kb, extra: Record<string, unknown> = {}) =>
+  tg("sendMessage", { chat_id: chat, text, parse_mode: "HTML", disable_web_page_preview: true, ...(kb ? { reply_markup: { inline_keyboard: kb } } : {}), ...extra });
+const edit = (chat: number, msgId: number, text: string, kb?: Kb) =>
+  tg("editMessageText", { chat_id: chat, message_id: msgId, text, parse_mode: "HTML", disable_web_page_preview: true, ...(kb ? { reply_markup: { inline_keyboard: kb } } : {}) });
+
+const MENU = {
+  keyboard: [[{ text: "🧾 Оформити заявку" }, { text: "📍 Мій статус" }], [{ text: "💼 Послуги і ціни" }, { text: "❓ Питання" }], [{ text: "💬 Написати консультанту" }]],
+  resize_keyboard: true, is_persistent: true,
+};
+
+// ---------- База (PostgREST з ключем service_role) ----------
+async function db(path: string, init: RequestInit = {}) {
+  const c = cfg();
+  const r = await fetch(`${c.sbUrl}/rest/v1/${path}`, {
+    ...init,
+    headers: { apikey: c.sbKey, Authorization: `Bearer ${c.sbKey}`, "Content-Type": "application/json", ...(init.headers || {}) },
+  });
+  const text = await r.text();
+  return { ok: r.ok, status: r.status, data: text ? JSON.parse(text) : null };
+}
+type State = { step?: string; d?: Record<string, any>; msg?: number; link?: string };
+async function getState(chat: number): Promise<State> {
+  const r = await db(`bot_sessions?chat_id=eq.${chat}&select=state`);
+  return (r.ok && r.data?.[0]?.state) || {};
+}
+async function setState(chat: number, state: State) {
+  await db("bot_sessions", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ chat_id: chat, state, updated_at: new Date().toISOString() }) });
+}
+const ORDER_COLS = "id,no,status,total,paid1,paid2,items,tg_chat_id,contact,name,link_code,defense,archived";
+async function orderByNo(no: string) {
+  const r = await db(`orders?no=eq.${encodeURIComponent(no)}&select=${ORDER_COLS}`);
+  return r.ok && r.data?.[0] ? r.data[0] : null;
+}
+async function ordersOfChat(chat: number) {
+  const r = await db(`orders?tg_chat_id=eq.${chat}&archived=eq.false&select=${ORDER_COLS}&order=created_at.desc&limit=5`);
+  return r.ok ? r.data : [];
+}
+const linkChat = (id: string, chat: number) => db(`orders?id=eq.${id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ tg_chat_id: chat }) });
+
+// ---------- Тексти ----------
+const welcome = (name: string) =>
+  `Привіт, ${esc(name)}! 👋 Це <b>Чілсесія</b> — допомога з курсовими й дипломами.\n\nДопомагаємо школярам і студентам <b>самостійно</b> написати курсову, диплом чи проєкт: консультуємо, перевіряємо, редагуємо, оформлюємо й готуємо до захисту.\n\nОбери, що потрібно, у меню нижче 👇`;
+const servicesText = () =>
+  "<b>Послуги і ціни</b> (орієнтовно)\n\n<b>Студентам</b>\n" +
+  S.filter((s) => s.g !== "sch").map((s) => `• ${esc(s.t)} — від ${fmt(s.p)}${UNIT[s.u]}`).join("\n") +
+  "\n\n<b>Школярам</b>\n" + S.filter((s) => s.g !== "uni").map((s) => `• ${esc(s.t)} — від ${fmt(s.p)}${UNIT[s.u]}`).join("\n") +
+  "\n\n🎁 Для супроводу курсової, дипломної чи магістерської — доповідь і презентація безкоштовно.\n💳 Оплата 50/50: друга частина після того, як керівник погодить план і методологію.";
+const FAQ: [string, string][] = [
+  ["Ви пишете роботи замість студента?", "Ні. Ти пишеш сам, а ми консультуємо, перевіряємо, редагуємо й оформлюємо — як репетитор для курсової чи диплома."],
+  ["Як відбувається оплата?", "50% після погодження, другу половину — після того, як керівник погодить план і методологію роботи. Оплата на рахунок ФОП за посиланням — твій банк відкриється з заповненими реквізитами."],
+  ["Викладач повернув роботу із зауваженнями — це погано?", "Ні, це нормально. Допрацюємо за зауваженнями безкоштовно до захисту."],
+  ["Як перевіряєте унікальність?", "Лише в сервісі Plag (plag.com.ua) — на плагіат і на текст, згенерований ШІ. В інших системах результат може відрізнятися на кілька відсотків."],
+  ["У яких програмах рахуєте статистику?", "Statistica 8, jamovi, JASP та Excel — разом із тобою на твоїх даних."],
+];
+const STAGE_MSG: Record<number, string> = {
+  1: "✅ Деталі погоджено! Наступний крок — передоплата 50%.",
+  2: "📝 Починаємо планування роботи: тема, мета й завдання, вибір методів — разом із тобою.",
+  3: "👩‍🏫 Час показати план і методологію керівнику. Щойно погодить — сплачується друга частина.",
+  4: "🔬 Етап дослідження: проводиш його ти, ми допомагаємо з інструментами й обробкою.",
+  5: "✍️ Працюємо над основними розділами: консультації, перевірка, оформлення.",
+  6: "↺ Керівник повернув роботу на правки — це нормально! Допрацюємо безкоштовно. Надішли його зауваження сюди в чат.",
+  7: "🎉 Усе готово до захисту: робота оформлена, доповідь і презентація готові. Успіху на захисті! 💪",
+};
+
+function stagesList(st: number) {
+  return STAGES.map((s, i) => `${i < st ? "✅" : i === st ? "▶️" : "▫️"} ${i === st ? "<b>" + s + "</b>" : s}`).join("\n");
+}
+function orderCard(o: any) {
+  const items = (Array.isArray(o.items) ? o.items : []).map((i: any) => i.t).join(", ");
+  const paid = (o.paid1 || 0) + (o.paid2 || 0);
+  return `<b>Заявка №${esc(o.no)}</b>\n${esc(items)}\nВартість: ${fmt(o.total)} · сплачено ${fmt(paid)}\n\n${stagesList(o.status)}`;
+}
+
+// ---------- Розрахунок ціни (як на сайті) ----------
+function calc(d: Record<string, any>) {
+  const items: Record<string, number> = d.items || {};
+  const days = d.defense ? daysTo(d.defense) : 99;
+  const k = days < 3 ? 1.5 : days < 7 ? 1.2 : 1;
+  let sum = 0;
+  const lines = Object.keys(items).map((id) => {
+    const s = byId[id], q = items[id];
+    const line = s.p * (s.u === "fix" ? 1 : q) * (s.u === "hr" ? 1 : k);
+    sum += line;
+    return { t: s.t, q, u: s.u, p: s.p, line };
+  });
+  return { lines, total: Math.round(sum / 10) * 10, k };
+}
+
+// ---------- Покрокова заявка ----------
+const svcKb = (d: Record<string, any>): Kb => {
+  const grp = d.level === "Школяр" ? "sch" : "uni";
+  const items = d.items || {};
+  return [
+    ...S.filter((s) => s.g === grp || s.g === "all").map((s) => [{ text: `${items[s.id] ? "✅" : "▫️"} ${s.t} — ${fmt(s.p)}${UNIT[s.u]}`, callback_data: "sv:" + s.id }]),
+    [{ text: "Готово ➡️", callback_data: "sv:done" }],
+  ];
+};
+const toolsKb = (d: Record<string, any>): Kb => [
+  ...TOOLS.map((t, i) => [{ text: `${(d.rhelp || []).includes(i) ? "✅" : "▫️"} ${t}`, callback_data: "rh:" + i }]),
+  [{ text: "Готово ➡️", callback_data: "rh:done" }],
+];
+
+async function ask(chat: number, st: State, from: any) {
+  const d = st.d || {};
+  switch (st.step) {
+    case "level":
+      return send(chat, "🧾 <b>Нова заявка</b>\n\nКрок 1. Хто ти?", [LEVELS.map((l, i) => ({ text: l, callback_data: "lv:" + i }))]);
+    case "services": {
+      const r = await send(chat, "Крок 2. Обери послуги (можна кілька), потім «Готово»:", svcKb(d));
+      st.msg = r?.result?.message_id; return;
+    }
+    case "subject": return send(chat, "Крок 3. Предмет або спеціальність? Напиши текстом.\n<i>Напр.: Маркетинг</i>");
+    case "topic": return send(chat, "Крок 4. Тема роботи? Якщо теми ще немає — допоможемо обрати.", [[{ text: "Пропустити ➡️", callback_data: "skip" }]]);
+    case "defense": return send(chat, "Крок 5. Коли захист або здача? Напиши дату у форматі <b>ДД.ММ.РРРР</b>.\n<i>Напр.: 15.12.2026</i>");
+    case "research": return send(chat, "Крок 6. Чи є в роботі дослідження (опитування, експеримент, аналіз на базі організації)?", [
+      [{ text: "Немає", callback_data: "rs:none" }],
+      [{ text: "Є, проводжу сам(а)", callback_data: "rs:self" }],
+      [{ text: "Є, потрібна допомога з інструментами", callback_data: "rs:help" }],
+    ]);
+    case "rbase": return send(chat, "База дослідження? <i>Напр.: ТОВ «Смаколик», м. Київ; 9-Б клас ліцею №5</i>");
+    case "rfrom": return send(chat, "Дата початку дослідження (<b>ДД.ММ.РРРР</b>)?");
+    case "rto": return send(chat, "Дата завершення дослідження (<b>ДД.ММ.РРРР</b>)?");
+    case "rhelp": {
+      const r = await send(chat, "З чим допомогти? Обери, потім «Готово».\n<i>Пояснимо й покажемо на твоїх даних — збір даних і висновки залишаються за тобою.</i>", toolsKb(d));
+      st.msg = r?.result?.message_id; return;
+    }
+    case "uniq": return send(chat, "Крок 7. Яка потрібна унікальність? Перевіряємо в сервісі Plag (plag.com.ua).\n<i>В інших системах, зокрема у твоєму закладі, результат може відрізнятися на кілька відсотків — це нормально.</i>", [
+      UNIQ.slice(0, 3).map((u) => ({ text: u, callback_data: "uq:" + u })), [...UNIQ.slice(3).map((u) => ({ text: u, callback_data: "uq:" + u })), { text: "Не знаю", callback_data: "uq:-" }],
+    ]);
+    case "name": return send(chat, "Крок 8. Як до тебе звертатися?", from?.first_name ? [[{ text: `Мене звати ${from.first_name}`, callback_data: "nm:ok" }]] : undefined);
+    case "contact":
+      if (from?.username) return send(chat, `Крок 9. Консультант напише тобі сюди в Telegram (@${esc(from.username)}). Підходить?`, [[{ text: "✅ Так", callback_data: "ct:tg" }], [{ text: "Вкажу телефон", callback_data: "ct:phone" }]]);
+      return send(chat, "Крок 9. Поділись номером телефону кнопкою нижче або напиши його текстом.", undefined, {
+        reply_markup: { keyboard: [[{ text: "📱 Поділитися номером", request_contact: true }]], resize_keyboard: true, one_time_keyboard: true },
+      });
+    case "consent": {
+      const site = cfg().site;
+      return send(chat, `Крок 10. Останнє: ознайомся з <a href="${site || "https://t.me"}">публічним договором і політикою конфіденційності</a> на сайті.`, [[{ text: "✅ Приймаю умови (якщо мені немає 18 — маю згоду батьків)", callback_data: "ok:agree" }]]);
+    }
+    case "confirm": {
+      const c = calc(d);
+      const t = `<b>Перевір заявку</b>\n\n👤 ${esc(d.name)} · ${esc(d.contact)}\n🎓 ${esc(d.level)} · ${esc(d.subject)}${d.topic ? "\n📌 " + esc(d.topic) : ""}\n📅 Захист: ${dmy(d.defense)}\n🔬 Дослідження: ${esc(RESEARCH[d.research])}${d.rbase ? `\n   ${esc(d.rbase)}, ${dmy(d.rfrom)}–${dmy(d.rto)}` : ""}\n✅ Унікальність: ${esc(d.uniq || "за вимогами закладу")} (Plag)\n\n` +
+        c.lines.map((l) => `• ${esc(l.t)}${l.u === "page" ? ` × ${l.q} стор.` : l.u === "hr" ? ` × ${l.q} год` : ""} — ${fmt(l.line)}`).join("\n") +
+        ((d.items?.kurs || d.items?.dipl) ? "\n• Доповідь і презентація — 0 ₴ 🎁" : "") +
+        (c.k > 1 ? `\n⏱ Терміновість ×${String(c.k).replace(".", ",")}` : "") +
+        `\n\n<b>Орієнтовно: ${fmt(c.total)}</b>\nКількість сторінок і годин консультант уточнить.`;
+      return send(chat, t, [[{ text: "📨 Надіслати заявку", callback_data: "ok:send" }], [{ text: "Скасувати", callback_data: "ok:cancel" }]]);
+    }
+  }
+}
+
+const NEXT: Record<string, (d: Record<string, any>) => string> = {
+  level: () => "services", services: () => "subject", subject: () => "topic", topic: () => "defense", defense: () => "research",
+  research: (d) => d.research === "none" ? "uniq" : "rbase", rbase: () => "rfrom", rfrom: () => "rto",
+  rto: (d) => d.research === "help" ? "rhelp" : "uniq", rhelp: () => "uniq", uniq: () => "name", name: () => "contact",
+  contact: () => "consent", consent: () => "confirm",
+};
+async function advance(chat: number, st: State, from: any) {
+  st.step = NEXT[st.step!](st.d || {});
+  st.msg = undefined;
+  await ask(chat, st, from);
+  await setState(chat, st);
+}
+
+async function submit(chat: number, st: State) {
+  const d = st.d || {}, c = calc(d);
+  const row = {
+    level: d.level, subject: d.subject, topic: d.topic || null, defense: d.defense, name: d.name, contact: d.contact,
+    message: null, promo: null, items: c.lines.map(({ t, q, u, p }) => ({ t, q, u, p })), total: c.total,
+    research: RESEARCH[d.research], research_base: d.rbase || null, research_from: d.rfrom || null, research_to: d.rto || null,
+    research_help: d.research === "help" ? (d.rhelp || []).map((i: number) => TOOLS[i]).join("; ") || null : null,
+    uniq: d.uniq || null, uniq_system: "Plag", source: "telegram", tg_chat_id: chat,
+  };
+  let no = "";
+  for (let i = 0; i < 3 && !no; i++) {
+    const cand = newNo();
+    const r = await db("orders", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ ...row, no: cand }) });
+    if (r.ok) no = cand; else if (r.status !== 409) { console.error("insert", r.status, JSON.stringify(r.data)); break; }
+  }
+  await setState(chat, {});
+  if (!no) return send(chat, "😔 Не вдалося зберегти заявку. Спробуй ще раз або натисни «💬 Написати консультанту».", undefined, { reply_markup: MENU });
+  const half = Math.round(c.total / 2);
+  const kb: Kb | undefined = c.total > 0 && payReady() ? [[{ text: `💳 Передоплата ${fmt(half)}`, url: nbuUrl(half, payPurpose(no, "передоплата 50%")) }]] : undefined;
+  await send(chat, `✅ <b>Заявку №${no} прийнято!</b>\n\nОрієнтовна вартість: ${fmt(c.total)}.\nКонсультант напише протягом 15 хвилин (9:00–22:00) і погодить деталі. <b>Передоплату вноси після погодження</b>${kb ? " — кнопка нижче відкриє твій банк із заповненими реквізитами" : ""}.\n\nСповіщення про кожен етап приходитимуть сюди 🔔`, kb);
+  return send(chat, "Меню 👇", undefined, { reply_markup: MENU });
+}
+
+// ---------- Мій статус і прив'язка ----------
+async function showStatus(chat: number) {
+  const list = await ordersOfChat(chat);
+  if (!list.length) {
+    await setState(chat, { step: "link_no" });
+    return send(chat, "📍 Поки немає заявок, підключених до цього чату.\n\nЯкщо оформлював(-ла) заявку на сайті — надішли її <b>номер</b> (6 цифр), і я підключу сповіщення.");
+  }
+  for (const o of list) await send(chat, orderCard(o));
+}
+const digits = (s: string) => String(s || "").replace(/\D/g, "");
+async function tryLink(chat: number, text: string, from: any) {
+  const no = digits(text);
+  const o = no ? await orderByNo(no) : null;
+  if (!o) return send(chat, "Не знайшов заявку з таким номером. Перевір номер або натисни «💬 Написати консультанту».");
+  if (o.tg_chat_id === chat) { await setState(chat, {}); return send(chat, orderCard(o)); }
+  if (o.tg_chat_id && o.tg_chat_id !== chat) return send(chat, "Ця заявка вже підключена до іншого Telegram. Якщо це помилка — напиши консультанту.");
+  const handle = String(o.contact || "").trim().replace(/^@/, "").toLowerCase();
+  if (from?.username && handle && handle === String(from.username).toLowerCase()) {
+    await linkChat(o.id, chat); await setState(chat, {});
+    return send(chat, "🔔 Сповіщення підключено!\n\n" + orderCard({ ...o, tg_chat_id: chat }));
+  }
+  if (digits(o.contact).length >= 4) {
+    await setState(chat, { step: "link_phone", link: o.no });
+    return send(chat, "Для підтвердження надішли <b>останні 4 цифри</b> телефону, який ти вказав(-ла) у заявці.");
+  }
+  return send(chat, "Не вдалося підтвердити, що це твоя заявка. Натисни «💬 Написати консультанту» — підключимо вручну.");
+}
+async function checkPhone(chat: number, st: State, text: string) {
+  const o = st.link ? await orderByNo(st.link) : null;
+  await setState(chat, {});
+  if (o && !o.tg_chat_id && digits(text).length === 4 && digits(o.contact).endsWith(digits(text))) {
+    await linkChat(o.id, chat);
+    return send(chat, "🔔 Сповіщення підключено!\n\n" + orderCard({ ...o, tg_chat_id: chat }));
+  }
+  return send(chat, "Цифри не збігаються. Спробуй ще раз через «📍 Мій статус» або напиши консультанту.");
+}
+async function deepLink(chat: number, payload: string) {
+  const m = payload.match(/^l(\d{5,8})_([A-Za-z0-9]{6,20})$/);
+  if (!m) return false;
+  const o = await orderByNo(m[1]);
+  if (!o || !o.link_code || o.link_code !== m[2]) { await send(chat, "Посилання недійсне. Надішли номер заявки через «📍 Мій статус»."); return true; }
+  if (o.tg_chat_id && o.tg_chat_id !== chat) { await send(chat, "Ця заявка вже підключена до іншого Telegram."); return true; }
+  if (!o.tg_chat_id) await linkChat(o.id, chat);
+  await send(chat, "🔔 Сповіщення про заявку підключено! Тепер ти отримуватимеш повідомлення про кожен етап.\n\n" + orderCard({ ...o, tg_chat_id: chat }), undefined, { reply_markup: MENU });
+  return true;
+}
+
+// ---------- Обробка оновлень Telegram ----------
+async function onMessage(m: any) {
+  const chat: number = m.chat.id, from = m.from || {}, text: string = (m.text || "").trim();
+  const c = cfg();
+  if (m.chat.type !== "private") return;
+
+  // Відповідь адміністратора клієнту: reply на переслане питання
+  if (String(chat) === c.admin && m.reply_to_message) {
+    const tag = String(m.reply_to_message.text || "").match(/#c(-?\d+)/);
+    if (tag) {
+      await send(tag[1], `💬 <b>Консультант:</b>\n${esc(text || "(вкладення)")}`);
+      if (!text && m.message_id) await tg("copyMessage", { chat_id: tag[1], from_chat_id: chat, message_id: m.message_id });
+      return send(chat, "✅ Надіслано клієнту.");
+    }
+  }
+
+  if (text.startsWith("/start")) {
+    const payload = text.split(/\s+/)[1] || "";
+    if (payload && await deepLink(chat, payload)) return;
+    await setState(chat, {});
+    return send(chat, welcome(from.first_name || "друже"), undefined, { reply_markup: MENU });
+  }
+  if (text === "/myid") return send(chat, `Твій Telegram ID: <code>${chat}</code>`);
+  if (text === "/cancel" || text === "/menu") { await setState(chat, {}); return send(chat, "Меню 👇", undefined, { reply_markup: MENU }); }
+  if (text === "🧾 Оформити заявку" || text === "/order") { const st: State = { step: "level", d: {} }; await setState(chat, st); return ask(chat, st, from); }
+  if (text === "📍 Мій статус" || text === "/status") return showStatus(chat);
+  if (text === "💼 Послуги і ціни" || text === "/services") return send(chat, servicesText(), [[{ text: "🧾 Оформити заявку", callback_data: "go:order" }]]);
+  if (text === "❓ Питання" || text === "/help") return send(chat, "<b>Часті питання</b>", FAQ.map((f, i) => [{ text: f[0], callback_data: "fq:" + i }]));
+  if (text === "💬 Написати консультанту") { await setState(chat, { step: "support" }); return send(chat, "Напиши своє питання одним повідомленням — передам консультанту, відповідь прийде сюди."); }
+
+  const st = await getState(chat);
+  const d = st.d || (st.d = {});
+  const s = st.step;
+
+  // Поділилися контактом
+  if (m.contact && s === "contact") { d.contact = "+" + digits(m.contact.phone_number); await send(chat, "Дякую!", undefined, { reply_markup: { remove_keyboard: true } }); return advance(chat, st, from); }
+
+  if (s === "link_no") return tryLink(chat, text, from);
+  if (s === "link_phone") return checkPhone(chat, st, text);
+  if (s === "subject" && text) { d.subject = text.slice(0, 200); return advance(chat, st, from); }
+  if (s === "topic" && text) { d.topic = text.slice(0, 400); return advance(chat, st, from); }
+  if (s === "rbase" && text) { d.rbase = text.slice(0, 400); return advance(chat, st, from); }
+  if (s === "name" && text) { d.name = text.slice(0, 100); return advance(chat, st, from); }
+  if (s === "contact" && text) {
+    if (digits(text).length < 9 && !/^@?[A-Za-z0-9_]{5,32}$/.test(text)) return send(chat, "Напиши телефон (напр. +380671234567) або @username.");
+    d.contact = text.slice(0, 100); await send(chat, "Дякую!", undefined, { reply_markup: { remove_keyboard: true } }); return advance(chat, st, from);
+  }
+  if (s === "defense" || s === "rfrom" || s === "rto") {
+    const iso = parseDate(text);
+    if (!iso) return send(chat, "Не розпізнав дату. Напиши у форматі <b>ДД.ММ.РРРР</b>, напр. 15.12.2026.");
+    if (s === "defense" && daysTo(iso) < 1) return send(chat, "Дата має бути в майбутньому 🙂 Спробуй ще раз.");
+    if (s === "rto" && d.rfrom && iso < d.rfrom) return send(chat, "Дата завершення не може бути раніше за дату початку.");
+    d[s === "defense" ? "defense" : s] = iso; return advance(chat, st, from);
+  }
+  if (s && s !== "support") return send(chat, "Скористайся кнопками вище або /cancel, щоб почати спочатку.");
+
+  // Вільне повідомлення → консультанту
+  if (c.admin) {
+    const who = `${esc([from.first_name, from.last_name].filter(Boolean).join(" "))}${from.username ? " @" + esc(from.username) : ""}`;
+    await send(c.admin, `💬 <b>Питання від клієнта</b> #c${chat}\n${who}\n\n${esc(text || "(вкладення)")}\n\n<i>Дайте відповідь reply на це повідомлення — бот перешле її клієнту.</i>`);
+    if (!text && m.message_id) await tg("forwardMessage", { chat_id: c.admin, from_chat_id: chat, message_id: m.message_id });
+  }
+  if (s === "support") await setState(chat, {});
+  return send(chat, "Передав консультанту ✅ Відповідь прийде сюди (зазвичай протягом 15 хвилин, 9:00–22:00).", undefined, { reply_markup: MENU });
+}
+
+async function onCallback(q: any) {
+  const chat: number = q.message?.chat?.id, msgId: number = q.message?.message_id, data: string = q.data || "", from = q.from || {};
+  await tg("answerCallbackQuery", { callback_query_id: q.id });
+  if (!chat) return;
+  if (data.startsWith("fq:")) { const f = FAQ[+data.slice(3)]; return f && send(chat, `<b>${esc(f[0])}</b>\n\n${esc(f[1])}`); }
+  if (data === "go:order") { const st: State = { step: "level", d: {} }; await setState(chat, st); return ask(chat, st, from); }
+
+  const st = await getState(chat);
+  const d = st.d || (st.d = {});
+  const [k, v] = [data.slice(0, 2), data.slice(3)];
+  if (k === "lv" && st.step === "level") { d.level = LEVELS[+v]; await edit(chat, msgId, `Крок 1. Хто ти? — <b>${esc(d.level)}</b>`); return advance(chat, st, from); }
+  if (k === "sv" && st.step === "services") {
+    d.items = d.items || {};
+    if (v === "done") {
+      if (!Object.keys(d.items).length) return send(chat, "Обери хоча б одну послугу 🙂");
+      await edit(chat, msgId, "Крок 2. Послуги: <b>" + Object.keys(d.items).map((id) => esc(byId[id].t)).join(", ") + "</b>");
+      return advance(chat, st, from);
+    }
+    if (byId[v]) { if (d.items[v]) delete d.items[v]; else d.items[v] = DEF[byId[v].u]; }
+    await setState(chat, st);
+    return tg("editMessageReplyMarkup", { chat_id: chat, message_id: msgId, reply_markup: { inline_keyboard: svcKb(d) } });
+  }
+  if (data === "skip" && st.step === "topic") { d.topic = ""; await edit(chat, msgId, "Крок 4. Тема — <i>оберемо разом</i>"); return advance(chat, st, from); }
+  if (k === "rs" && st.step === "research" && RESEARCH[v]) { d.research = v; await edit(chat, msgId, `Крок 6. Дослідження — <b>${esc(RESEARCH[v])}</b>`); return advance(chat, st, from); }
+  if (k === "rh" && st.step === "rhelp") {
+    d.rhelp = d.rhelp || [];
+    if (v === "done") { await edit(chat, msgId, "Допомога з: <b>" + (d.rhelp.map((i: number) => esc(TOOLS[i])).join(", ") || "уточнимо") + "</b>"); return advance(chat, st, from); }
+    const i = +v; d.rhelp = d.rhelp.includes(i) ? d.rhelp.filter((x: number) => x !== i) : [...d.rhelp, i];
+    await setState(chat, st);
+    return tg("editMessageReplyMarkup", { chat_id: chat, message_id: msgId, reply_markup: { inline_keyboard: toolsKb(d) } });
+  }
+  if (k === "uq" && st.step === "uniq") { d.uniq = v === "-" ? "" : v; await edit(chat, msgId, `Крок 7. Унікальність — <b>${esc(d.uniq || "за вимогами закладу")}</b>`); return advance(chat, st, from); }
+  if (data === "nm:ok" && st.step === "name") { d.name = from.first_name || "Клієнт"; await edit(chat, msgId, `Крок 8. Ім'я — <b>${esc(d.name)}</b>`); return advance(chat, st, from); }
+  if (k === "ct" && st.step === "contact") {
+    if (v === "tg" && from.username) { d.contact = "@" + from.username; await edit(chat, msgId, `Крок 9. Контакт — <b>@${esc(from.username)}</b>`); return advance(chat, st, from); }
+    return send(chat, "Поділись номером кнопкою нижче або напиши його текстом.", undefined, { reply_markup: { keyboard: [[{ text: "📱 Поділитися номером", request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } });
+  }
+  if (data === "ok:agree" && st.step === "consent") { d.agreed = new Date().toISOString(); await edit(chat, msgId, "Крок 10. Умови договору — <b>прийнято ✅</b>"); return advance(chat, st, from); }
+  if (data === "ok:send" && st.step === "confirm") { await edit(chat, msgId, "⏳ Надсилаю заявку…"); return submit(chat, st); }
+  if (data === "ok:cancel") { await setState(chat, {}); await edit(chat, msgId, "Заявку скасовано."); return send(chat, "Меню 👇", undefined, { reply_markup: MENU }); }
+}
+
+// ---------- Події з бази ----------
+async function onDbEvent(ev: any) {
+  const c = cfg(), o = ev.record || {}, old = ev.old_record || {};
+  const items = (Array.isArray(o.items) ? o.items : []).map((i: any) => i.t + (i.u === "page" ? ` × ${i.q} стор.` : i.u === "hr" ? ` × ${i.q} год` : "")).join("\n• ");
+  if (ev.type === "INSERT" && c.admin) {
+    const kb: Kb | undefined = c.site ? [[{ text: "Відкрити адмінку", url: c.site + "/admin.html" }]] : undefined;
+    await send(c.admin, `🆕 <b>Нова заявка №${esc(o.no)}</b> · ${o.source === "telegram" ? "з Telegram" : "з сайту"}\n\n👤 ${esc(o.name)} · ${esc(o.contact)}\n🎓 ${esc(o.level || "")} · ${esc(o.subject || "")}${o.topic ? "\n📌 " + esc(o.topic) : ""}\n📅 Захист: ${dmy(o.defense)}\n🔬 Дослідження: ${esc(o.research || "—")}\n✅ Унікальність: ${esc(o.uniq || "за вимогами")}\n\n• ${esc(items)}\n\n<b>${fmt(o.total)}</b>`, kb);
+    return;
+  }
+  if (ev.type !== "UPDATE" || !o.tg_chat_id) return;
+  const chat = o.tg_chat_id, rest = Math.max(0, (o.total || 0) - (o.paid1 || 0) - (o.paid2 || 0));
+  if ((o.paid1 || 0) > 0 && !(old.paid1 > 0)) await send(chat, `💳 Передоплату ${fmt(o.paid1)} за заявкою №${esc(o.no)} отримано. Дякуємо!`);
+  if ((o.paid2 || 0) > 0 && !(old.paid2 > 0)) await send(chat, `💳 Другу частину ${fmt(o.paid2)} за заявкою №${esc(o.no)} отримано. Дякуємо!`);
+  if (o.status !== old.status && STAGE_MSG[o.status]) {
+    let kb: Kb | undefined;
+    if (payReady() && rest > 0 && o.status === 1 && !(o.paid1 > 0)) kb = [[{ text: `💳 Передоплата ${fmt(Math.round(o.total / 2))}`, url: nbuUrl(Math.round(o.total / 2), payPurpose(o.no, "передоплата 50%")) }]];
+    if (payReady() && rest > 0 && o.status === 3 && !(o.paid2 > 0)) kb = [[{ text: `💳 Друга частина ${fmt(rest)} — після погодження`, url: nbuUrl(rest, payPurpose(o.no, "друга частина")) }]];
+    await send(chat, `<b>Заявка №${esc(o.no)}</b>\n${STAGE_MSG[o.status]}\n\nЕтап: <b>${STAGES[o.status]}</b> (${o.status + 1} з ${STAGES.length})`, kb);
+  }
+}
+
+// ---------- Налаштування вебхука (одноразово) ----------
+async function setup() {
+  const c = cfg();
+  const url = `${c.sbUrl}/functions/v1/${c.fn}`;
+  const a = await tg("setWebhook", { url, secret_token: c.hookSecret, allowed_updates: ["message", "callback_query"], drop_pending_updates: true });
+  const b = await tg("setMyCommands", { commands: [
+    { command: "start", description: "Головне меню" }, { command: "order", description: "Оформити заявку" },
+    { command: "status", description: "Мій статус" }, { command: "services", description: "Послуги і ціни" },
+    { command: "help", description: "Часті питання" }, { command: "cancel", description: "Скасувати" },
+  ] });
+  const me = await tg("getMe", {});
+  return { webhook: a, commands: b, bot: me?.result?.username, webhook_url: url };
+}
+
+// ---------- Точка входу ----------
+export async function handle(req: Request): Promise<Response> {
+  const c = cfg();
+  const u = new URL(req.url);
+  try {
+    if (req.method === "GET") {
+      if (c.hookSecret && u.searchParams.get("setup") === c.hookSecret) return Response.json(await setup());
+      return new Response("Чілсесія бот працює ✅");
+    }
+    if (c.dbSecret && req.headers.get("x-zalik-secret") === c.dbSecret) { await onDbEvent(await req.json()); return new Response("ok"); }
+    if (req.headers.get("x-telegram-bot-api-secret-token") !== c.hookSecret || !c.hookSecret) return new Response("forbidden", { status: 403 });
+    const upd = await req.json();
+    if (upd.message) await onMessage(upd.message);
+    else if (upd.callback_query) await onCallback(upd.callback_query);
+  } catch (e) {
+    console.error("handler", e);
+  }
+  return new Response("ok"); // Telegram завжди отримує 200, щоб не повторював оновлення
+}
+
+if (!Deno.env.get("ZALIK_TEST")) Deno.serve(handle);

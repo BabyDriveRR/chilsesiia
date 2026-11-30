@@ -1,0 +1,177 @@
+-- =====================================================================
+-- Чілсесія — база заявок для Supabase
+-- Як застосувати: Supabase → SQL Editor → New query → вставити весь файл → Run.
+-- Після цього додайте свою пошту в таблицю admins (останній рядок файлу).
+-- =====================================================================
+
+-- 1. Заявки
+create table if not exists public.orders (
+  id             uuid primary key default gen_random_uuid(),
+  no             text unique not null check (no ~ '^[0-9]{5,8}$'),
+  created_at     timestamptz not null default now(),
+  type           text not null default 'order' check (type in ('order')),
+  status         smallint not null default 0 check (status between 0 and 7),
+  level          text check (char_length(level) <= 40),
+  subject        text check (char_length(subject) <= 200),
+  topic          text check (char_length(topic) <= 400),
+  defense        date,
+  name           text not null check (char_length(name) between 1 and 100),
+  contact        text not null check (char_length(contact) between 2 and 100),
+  message        text check (char_length(message) <= 4000),
+  promo          text check (char_length(promo) <= 20),
+  items          jsonb not null default '[]'::jsonb,
+  total          integer not null default 0 check (total between 0 and 1000000),
+  research       text check (char_length(research) <= 120),
+  research_base  text check (char_length(research_base) <= 400),
+  research_from  date,
+  research_to    date,
+  research_help  text check (char_length(research_help) <= 400),
+  uniq           text check (char_length(uniq) <= 20),
+  uniq_system    text check (char_length(uniq_system) <= 60),
+  -- поля, які змінює лише адміністратор
+  paid1          integer not null default 0,
+  paid1_at       date,
+  paid2          integer not null default 0,
+  paid2_at       date,
+  notes          text,
+  archived       boolean not null default false,
+  updated_at     timestamptz not null default now()
+);
+
+-- якщо таблицю вже створено раніше — додати нові поля й оновити межі статусу (8 етапів: 0–7)
+alter table public.orders drop constraint if exists orders_status_check;
+alter table public.orders add constraint orders_status_check check (status between 0 and 7);
+alter table public.orders add column if not exists uniq text check (char_length(uniq) <= 20);
+alter table public.orders add column if not exists uniq_system text check (char_length(uniq_system) <= 60);
+alter table public.orders add column if not exists ready text check (char_length(ready) <= 60);
+alter table public.orders add column if not exists program text check (char_length(program) <= 60);
+-- поля для Telegram-бота
+alter table public.orders add column if not exists source text not null default 'site';
+alter table public.orders add column if not exists tg_chat_id bigint;
+alter table public.orders add column if not exists link_code text;
+alter table public.orders drop constraint if exists orders_source_check;
+alter table public.orders add constraint orders_source_check check (source in ('site','telegram'));
+alter table public.orders drop constraint if exists orders_link_code_check;
+alter table public.orders add constraint orders_link_code_check check (link_code is null or link_code ~ '^[A-Za-z0-9]{6,20}$');
+
+create index if not exists orders_created_idx on public.orders (created_at desc);
+create index if not exists orders_defense_idx on public.orders (defense);
+
+-- автоматично оновлювати updated_at
+create or replace function public.touch_updated_at() returns trigger
+language plpgsql as $$ begin new.updated_at = now(); return new; end $$;
+drop trigger if exists orders_touch on public.orders;
+create trigger orders_touch before update on public.orders
+for each row execute function public.touch_updated_at();
+
+-- 2. Адміністратори (хто може бачити й змінювати заявки)
+create table if not exists public.admins (
+  email text primary key
+);
+alter table public.admins enable row level security;
+-- таблицю admins ніхто не читає через API; перевірка йде у функції нижче
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.admins where email = lower(coalesce(auth.jwt() ->> 'email', '')));
+$$;
+
+-- 3. Правила доступу (Row Level Security)
+alter table public.orders enable row level security;
+
+drop policy if exists "site can create orders" on public.orders;
+create policy "site can create orders" on public.orders
+  for insert to anon, authenticated
+  with check (status = 0 and paid1 = 0 and paid2 = 0 and notes is null and archived = false
+              and source = 'site' and tg_chat_id is null);
+
+drop policy if exists "admin reads orders" on public.orders;
+create policy "admin reads orders" on public.orders
+  for select to authenticated using (public.is_admin());
+
+drop policy if exists "admin updates orders" on public.orders;
+create policy "admin updates orders" on public.orders
+  for update to authenticated using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "admin deletes orders" on public.orders;
+create policy "admin deletes orders" on public.orders
+  for delete to authenticated using (public.is_admin());
+
+-- явні дозволи для API (RLS вище все одно обмежує, що саме видно)
+grant usage on schema public to anon, authenticated;
+grant insert on public.orders to anon;
+grant select, insert, update, delete on public.orders to authenticated;
+
+-- 4. Статус для клієнта за номером заявки (без імені й контактів)
+create or replace function public.order_status(p_no text)
+returns table (no text, status smallint, items jsonb, total integer, created_at timestamptz, defense date, paid1 integer, paid2 integer)
+language sql stable security definer set search_path = public as $$
+  select o.no, o.status, o.items, o.total, o.created_at, o.defense, o.paid1, o.paid2
+  from public.orders o
+  where o.no = p_no and o.archived = false
+  limit 1;
+$$;
+revoke all on function public.order_status(text) from public;
+grant execute on function public.order_status(text) to anon, authenticated;
+
+-- 5. ВАЖЛИВО: впишіть свою пошту (ту, з якою створите користувача в Authentication → Users)
+-- insert into public.admins (email) values ('your@email.com');
+
+-- =====================================================================
+-- 6. Telegram-бот
+-- =====================================================================
+
+-- стан розмов бота (доступ лише в бота через service_role)
+create table if not exists public.bot_sessions (
+  chat_id    bigint primary key,
+  state      jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.bot_sessions enable row level security;
+revoke all on public.bot_sessions from anon, authenticated;
+
+-- адресу бота і секрет зберігаємо в закритій схемі
+create schema if not exists private;
+revoke all on schema private from anon, authenticated;
+create table if not exists private.bot_config (key text primary key, value text not null);
+
+-- розширення для HTTP-запитів з бази (у Supabase воно є)
+do $$ begin
+  create extension if not exists pg_net with schema extensions;
+exception when others then raise notice 'pg_net недоступне: %', sqlerrm;
+end $$;
+
+-- повідомляє бота про нову заявку, зміну етапу або оплати
+create or replace function private.notify_bot() returns trigger
+language plpgsql security definer set search_path = public, private as $$
+declare u text; s text;
+begin
+  select value into u from private.bot_config where key = 'url';
+  select value into s from private.bot_config where key = 'secret';
+  if u is null or s is null then return new; end if;
+  if tg_op = 'UPDATE'
+     and new.status is not distinct from old.status
+     and new.paid1  is not distinct from old.paid1
+     and new.paid2  is not distinct from old.paid2 then
+    return new;
+  end if;
+  perform net.http_post(
+    url     := u,
+    body    := jsonb_build_object('type', tg_op, 'record', to_jsonb(new) - 'link_code',
+                                  'old_record', case when tg_op = 'UPDATE' then to_jsonb(old) - 'link_code' end),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-zalik-secret', s)
+  );
+  return new;
+exception when others then
+  raise warning 'notify_bot: %', sqlerrm;  -- збій сповіщення не повинен ламати заявку
+  return new;
+end $$;
+
+drop trigger if exists orders_notify_bot on public.orders;
+create trigger orders_notify_bot after insert or update on public.orders
+for each row execute function private.notify_bot();
+
+-- ПІСЛЯ розгортання бота виконайте (підставте свою адресу й секрет DB_HOOK_SECRET):
+-- insert into private.bot_config (key, value) values
+--   ('url',    'https://ВАШ-ПРОЄКТ.supabase.co/functions/v1/zalik-bot'),
+--   ('secret', 'ВАШ_DB_HOOK_SECRET')
+-- on conflict (key) do update set value = excluded.value;

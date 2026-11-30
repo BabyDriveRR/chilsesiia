@@ -162,7 +162,7 @@ function orderCard(o: any) {
 }
 
 // ---------- Розрахунок ціни (як на сайті) ----------
-function calc(d: Record<string, any>) {
+export function calc(d: Record<string, any>) {
   const items: Record<string, number> = d.items || {};
   const days = d.defense ? daysTo(d.defense) : 99;
   const k = days < 3 ? 1.5 : days < 7 ? 1.2 : 1;
@@ -171,16 +171,19 @@ function calc(d: Record<string, any>) {
   const pages = +d.pages || 0;
   for (const id of Object.keys(q0)) if (byId[id].u === "page" && pages) q0[id] = pages;
   // Допомога з інструментами дослідження → години практичної частини (по 1 год на кожен пункт)
-  const tools = d.research === "help" ? (d.rhelp || []).length : 0;
+  // Пакет супроводу (курсова/диплом): усе разом за ціною пакета, решта послуг і дослідження входять
+  const pkg = !!(items.kurs || items.dipl);
+  const tools = d.research === "help" && !pkg ? (d.rhelp || []).length : 0;
   if (tools) q0.calc = Math.max(q0.calc || 0, tools);
   let sum = 0;
   const lines = Object.keys(q0).map((id) => {
     const s = byId[id], q = q0[id];
-    const line = s.p * (s.u === "fix" ? 1 : q) * (s.u === "hr" ? 1 : k);
+    const incl = pkg && id !== "kurs" && id !== "dipl";
+    const line = incl ? 0 : s.p * (s.u === "fix" ? 1 : q) * (s.u === "hr" ? 1 : k);
     sum += line;
-    return { t: id === "calc" && tools ? s.t + " (дослідження)" : s.t, q, u: s.u, p: s.p, line };
+    return { t: id === "calc" && tools ? s.t + " (дослідження)" : s.t, q, u: s.u, p: incl ? 0 : s.p, line, incl };
   });
-  return { lines, total: Math.round(sum / 10) * 10, k };
+  return { lines, total: Math.round(sum / 10) * 10, k: pkg ? 1 : k, pkg };
 }
 
 // ---------- Покрокова заявка ----------
@@ -246,10 +249,12 @@ async function ask(chat: number, st: State, from: any) {
     case "confirm": {
       const c = calc(d);
       const t = `<b>Перевір заявку</b>\n\n👤 ${esc(d.name)} · ${esc(d.contact)}\n🎓 ${esc(d.level)} · ${esc(d.subject)}${d.topic ? "\n📌 " + esc(d.topic) : ""}\n📄 Обсяг: ${d.pages ? d.pages + " стор." : "уточнимо"}\n📅 Захист: ${dmy(d.defense)}\n🔬 Дослідження: ${esc(RESEARCH[d.research])}${d.rbase ? `\n   ${esc(d.rbase)}, ${dmy(d.rfrom)}–${dmy(d.rto)}` : ""}${d.program ? `\n🧮 Програма: ${esc(d.program)}` : ""}\n✅ Унікальність: ${esc(d.uniq || "за вимогами закладу")} (Plag)\n\n` +
-        c.lines.map((l) => `• ${esc(l.t)}${l.u === "page" ? ` × ${l.q} стор.` : l.u === "hr" ? ` × ${l.q} год` : ""} — ${fmt(l.line)}`).join("\n") +
+        c.lines.map((l) => `• ${esc(l.t)}${l.incl ? " — входить у супровід" : `${l.u === "page" ? ` × ${l.q} стор.` : l.u === "hr" ? ` × ${l.q} год` : ""} — ${fmt(l.line)}`}`).join("\n") +
+        (c.pkg && d.research === "help" ? "\n• Допомога з дослідженням — входить у супровід" : "") +
         ((d.items?.kurs || d.items?.dipl) ? "\n• Доповідь і презентація — 0 ₴ 🎁" : "") +
         (c.k > 1 ? `\n⏱ Терміновість ×${String(c.k).replace(".", ",")}` : "") +
-        `\n\n<b>Орієнтовно: ${fmt(c.total)}</b>\nОстаточну суму консультант підтвердить після перегляду методички.`;
+        `\n\n<b>Орієнтовно: ${c.pkg ? "від " : ""}${fmt(c.total)}</b>` +
+        (c.pkg ? `\nУсе перелічене входить у супровід. Ціна розрахована на обсяг ${d.pages ? d.pages + " стор." : "за методичкою"}; якщо він згодом зросте на 10 і більше сторінок — доплата погоджується окремо. Рукописні правки керівника — 25 ₴/стор.` : "\nОстаточну суму консультант підтвердить після перегляду методички.");
       return send(chat, t, [[{ text: "📨 Надіслати заявку", callback_data: "ok:send" }], [{ text: "Скасувати", callback_data: "ok:cancel" }]]);
     }
   }

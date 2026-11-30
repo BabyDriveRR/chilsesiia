@@ -428,6 +428,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
         <li>Зауваження — звичайний етап, а не провал</li>
         <li>Допрацьовуємо за кожною правкою безкоштовно до захисту, якщо правки перенесені в текст як примітки</li>
         <li>Рукописні правки на роздруківці (фото сторінок) розбираємо платно — 25 ₴ за сторінку з правками</li>
+        <li>Ціна супроводу — за обсяг із заявки; якщо робота виросте на 10+ сторінок, доплату погодимо окремо</li>
         <li>Що більше діалогу з керівником — то кращий результат</li>
       </ul>
     </div>
@@ -684,6 +685,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
 <li>У пакетах супроводу Виконавець повторно перевіряє виправлені Замовником частини Роботи без додаткової оплати й без обмеження кількості — до захисту, а також після нього, якщо Замовник допрацьовує ту саму Роботу (зокрема після перенесення захисту), поки замовлення зберігається в системі Виконавця.</li>
 <li>Сторони визнають, що зауваження наукового керівника є звичайною частиною підготовки Роботи. Допрацювання за ними в межах теми та вимог із Підтвердження входить у вартість супроводу, якщо Замовник передає зауваження в електронному вигляді — примітками в тексті Роботи або окремим текстом.</li>
 <li>Якщо зауваження написані керівником від руки (на роздрукованій Роботі чи окремому аркуші) і передані Виконавцю у вигляді фото або скан-копій, їх розбір і перенесення в текст Роботи є додатковою послугою й оплачуються окремо — 25 ₴ за кожну сторінку, що містить правки. Замовник може уникнути цієї оплати, самостійно перенісши правки в текст Роботи у вигляді приміток.</li>
+<li>Вартість пакета супроводу (курсової, дипломної чи магістерської роботи) включає всі послуги з Підтвердження і розрахована на обсяг Роботи, зазначений у заявці. Якщо обсяг збільшується на 10 і більше сторінок порівняно із зазначеним, Виконавець має право на доплату, розмір якої Сторони погоджують до початку робіт. Платні правки (зокрема рукописні) додаються до замовлення окремо.</li>
 <li>Якщо науковий керівник або комісія повністю змінили тему Роботи, супровід за новою темою оформлюється новим замовленням зі знижкою 50% від його вартості. Зміна навчального закладу чи вимог після Підтвердження оформлюється окремим замовленням.</li>
 <li>Відсоток унікальності може відрізнятися між системами перевірки та в різний час. Виконавець перевіряє Роботу лише в сервісі Plag (plag.com.ua); результат в інших системах, зокрема в системі навчального закладу, може відрізнятися, і розбіжність у кілька відсотків між системами не є недоліком послуги.</li></ol>
 <h3>7. Відмова від договору та повернення коштів</h3><ol>
@@ -851,22 +853,24 @@ function renderCart(){
   days = $("date").value ? Math.round((new Date($("date").value)-today)/864e5) : null;
   let k = 1, kl = "звичайний"; if(days!==null){ if(days<3){k=1.5;kl="терміново ×1,5"} else if(days<7){k=1.2;kl="скорочений ×1,2"} }
   const refOk = /^ZL-[A-Z0-9]{4}$/.test($("ref").value.trim().toUpperCase()) && $("ref").value.trim().toUpperCase()!==myCode;
-  const rt = toolsHrs();
+  const pkg = !!(cart.kurs||cart.dipl), rt = pkg ? 0 : toolsHrs();
   if(rt && cart.calc && cart.calc < rt) cart.calc = rt;
   let sum = 0;
   $("cart").innerHTML = ids.length ? ids.map(id=>{
-    const s = byId[id], q = cart[id], line = s.p*(s.u==="fix"?1:q)*(s.u==="hr"?1:k); sum += line;
+    const s = byId[id], q = cart[id], incl = pkg && id!=="kurs" && id!=="dipl", line = incl ? 0 : s.p*(s.u==="fix"?1:q)*(s.u==="hr"?1:k); sum += line;
     const qty = s.u==="fix" ? `<span class="small">1 шт.</span>` : `<div class="qty"><button type="button" data-q="-" data-id="${id}" aria-label="Менше">−</button><input type="number" min="1" max="300" value="${q}" data-id="${id}" aria-label="Кількість"><button type="button" data-q="+" data-id="${id}" aria-label="Більше">+</button></div>`;
-    return `<div class="line"><div class="nm">${esc(s.t)}<small>${s.p?fmt(s.p)+UNIT[s.u]:"безкоштовно"}${s.u==="page"?" · сторінок":s.u==="hr"?" · годин":""}</small></div>${qty}<span class="lp">${fmt(line)}</span><button class="rm" type="button" data-rm="${id}" aria-label="Прибрати">✕</button></div>`;
+    return `<div class="line"><div class="nm">${esc(s.t)}<small>${s.p?fmt(s.p)+UNIT[s.u]:"безкоштовно"}${s.u==="page"?" · сторінок":s.u==="hr"?" · годин":""}</small></div>${qty}<span class="lp"${incl?' style="color:var(--ok);font-size:13px"':""}>${incl?"входить":fmt(line)}</span><button class="rm" type="button" data-rm="${id}" aria-label="Прибрати">✕</button></div>`;
   }).join("") : `<div class="empty">Тут поки порожньо. <a href="#services">Обери послуги</a>, щоб оформити замовлення.</div>`;
   if(rt && !cart.calc){ const line = byId.calc.p*rt; sum += line;
     $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">Допомога з дослідженням<small>${fmt(byId.calc.p)}/год · по 1 год на кожен пункт</small></div><span class="small">${rt} год</span><span class="lp">${fmt(line)}</span></div>`); }
+  if(pkg && toolsHrs()) $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">Допомога з дослідженням<small>Методики, анкета, обробка — у межах супроводу</small></div><span class="lp" style="color:var(--ok);font-size:13px">входить</span></div>`);
+  if(pkg) $("cart").insertAdjacentHTML("beforeend",`<p class="small" style="margin:8px 2px 0">Усе в кошику входить у супровід. Ціна розрахована на обсяг${+$("pages").value?" "+$("pages").value+" стор.":" за методичкою"}; якщо згодом він зросте на 10 і більше сторінок — доплата погоджується окремо. Рукописні правки керівника — 25 ₴/стор.</p>`);
   if(cart.kurs||cart.dipl) $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">Доповідь і презентація до захисту<small>У подарунок до супроводу</small></div><span class="lp" style="color:var(--ok)">0 ₴</span></div>`);
   const disc = refOk ? Math.round(sum*0.1) : 0;
   total = Math.round((sum-disc)/10)*10;
   $("sCount").textContent = ids.length+" "+plural(ids.length,"послуга","послуги","послуг");
   $("sDays").textContent = days===null?"—":"до захисту "+days+" "+plural(days,"день","дні","днів");
-  $("sPrice").textContent = fmt(total);
+  $("sPrice").textContent = (pkg?"від ":"")+fmt(total);
   $("sPre").textContent = fmt(total/2);
   $("sLines").innerHTML = [["Послуги",fmt(sum)],["Терміновість",kl],["Промокод",refOk?"−"+fmt(disc):($("ref").value.trim()?"не дійсний":"—")],["Друга частина 50%","після погодження плану з керівником"],["Правки викладача","безкоштовно до захисту"],["Доповідь і презентація",(cart.kurs||cart.dipl)?"0 ₴":"—"]]
     .map(r=>`<div><span class="mut">${r[0]}</span><span>${r[1]}</span></div>`).join("");
@@ -885,7 +889,7 @@ $("file").addEventListener("change",e=>{ const n=e.target.files.length; $("fileT
 const rsVal = () => document.querySelector('#rs input:checked').value;
 function toolsHrs(){ const r=document.querySelector('#rs input:checked'); return r&&r.value==="help" ? document.querySelectorAll("#tools input:checked").length : 0; }
 $("tools").addEventListener("change",renderCart);
-$("pages").addEventListener("input",()=>{ const n=Math.min(500,parseInt($("pages").value,10)||0); if(!n) return;
+$("pages").addEventListener("input",()=>{ const n=Math.min(500,parseInt($("pages").value,10)||0); if(!n) return renderCart();
   Object.keys(cart).forEach(id=>{ if(byId[id].u==="page") cart[id]=n; }); saveCart(); });
 function syncRs(){
   const v = rsVal(), on = v!=="none";
@@ -948,8 +952,9 @@ $("f").addEventListener("submit", async e=>{
   if(rsVal()!=="none" && $("rsTo").value < $("rsFrom").value){ $("err").textContent="Дата завершення дослідження не може бути раніше за дату початку."; $("rsTo").focus(); return; }
   $("err").textContent = "";
   let no = newNo();
-  const items = Object.keys(cart).map(id=>({t:byId[id].t,q:cart[id],u:byId[id].u,p:byId[id].p}));
-  const rt = toolsHrs(); if(rt && !cart.calc) items.push({t:byId.calc.t+" (дослідження)",q:rt,u:"hr",p:byId.calc.p});
+  const pkg = !!(cart.kurs||cart.dipl);
+  const items = Object.keys(cart).map(id=>({t:byId[id].t,q:cart[id],u:byId[id].u,p:pkg&&id!=="kurs"&&id!=="dipl"?0:byId[id].p}));
+  const rt = pkg ? 0 : toolsHrs(); if(rt && !cart.calc) items.push({t:byId.calc.t+" (дослідження)",q:rt,u:"hr",p:byId.calc.p});
   const data = { type:"order", no, level:document.querySelector("#lvl [aria-pressed=true]").dataset.v, subject:$("subj").value.trim(), topic:$("topic").value.trim(),
     defense:$("date").value, name:$("name").value.trim(), contact:$("contact").value.trim(), message:$("msg").value.trim(), promo:$("ref").value.trim().toUpperCase(),
     items:items.map(i=>i.t+(i.u==="fix"?"":" × "+i.q)).join("; "), total,

@@ -37,7 +37,7 @@ const S: Svc[] = [
 const byId = Object.fromEntries(S.map((s) => [s.id, s]));
 const UNIT = { fix: "", page: "/стор.", hr: "/год" } as const;
 const DEF = { fix: 1, page: 20, hr: 1 } as const;
-const LEVELS = ["Школяр", "Коледж", "Бакалавр", "Магістр"];
+const LEVELS = ["Школяр", "Студент", "Інше"];
 const STAGES = [
   "Оформлення замовлення", "Передоплата 50%", "Планування роботи", "Погодження з керівником",
   "Проводиться дослідження", "Допомога з роботою", "Перевірка і редагування", "Готово до захисту",
@@ -102,7 +102,9 @@ async function db(path: string, init: RequestInit = {}) {
     headers: { apikey: c.sbKey, Authorization: `Bearer ${c.sbKey}`, "Content-Type": "application/json", ...(init.headers || {}) },
   });
   const text = await r.text();
-  return { ok: r.ok, status: r.status, data: text ? JSON.parse(text) : null };
+  if (!r.ok) console.error("db", r.status, path.split("?")[0], text.slice(0, 300));
+  let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+  return { ok: r.ok, status: r.status, data };
 }
 type State = { step?: string; d?: Record<string, any>; msg?: number; link?: string };
 async function getState(chat: number): Promise<State> {

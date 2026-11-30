@@ -100,6 +100,9 @@ create policy "admin deletes orders" on public.orders
 grant usage on schema public to anon, authenticated;
 grant insert on public.orders to anon;
 grant select, insert, update, delete on public.orders to authenticated;
+-- бот (Edge Function) працює з роллю service_role
+grant usage on schema public to service_role;
+grant all on public.orders to service_role;
 
 -- 4. Статус для клієнта за номером заявки (без імені й контактів)
 create or replace function public.order_status(p_no text)
@@ -128,6 +131,7 @@ create table if not exists public.bot_sessions (
 );
 alter table public.bot_sessions enable row level security;
 revoke all on public.bot_sessions from anon, authenticated;
+grant all on public.bot_sessions to service_role;
 
 -- адресу бота і секрет зберігаємо в закритій схемі
 create schema if not exists private;

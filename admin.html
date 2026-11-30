@@ -48,10 +48,25 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-botto
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:20px}
 .demo{display:flex;gap:10px;align-items:center;background:rgba(255,181,71,.12);color:var(--warn);border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;margin-bottom:18px}
 .tabs{display:none}
+[data-roles].rh{display:none!important}
+.ex{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(199,155,255,.14);color:#c79bff;margin-left:6px;vertical-align:1px}
+.ex.no{background:rgba(255,181,71,.14);color:var(--warn)}
+.team{display:grid;gap:10px}
+.addst{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto auto;gap:8px;margin-top:12px;align-items:end}
+@media(max-width:760px){.addst{grid-template-columns:1fr 1fr}.demo .btn{display:flex;margin:8px 0 0!important}}
+.tm{background:var(--s2);border-radius:14px;padding:12px;display:grid;gap:8px}
+.tm .h{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.tm .a{display:flex;flex-wrap:wrap;gap:6px}
+.pwbox{background:var(--s3);border-radius:12px;padding:10px 12px;font-family:ui-monospace,monospace;font-size:15px;overflow-wrap:anywhere}
+.split3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:13px}
+.split3 div{background:var(--s2);border-radius:12px;padding:8px 10px}.split3 b{display:block;font-size:15px;margin-top:2px}
+.job{background:var(--s1);border-radius:var(--r);padding:16px;display:grid;gap:8px}
+.job h3{margin:0;font-size:17px}
+.job .meta{display:flex;flex-wrap:wrap;gap:6px}
 @media(max-width:900px){
  .app{grid-template-columns:minmax(0,1fr)}.side{display:none}
  body{padding-bottom:80px}
- .tabs{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(18,18,20,.95);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+ .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(18,18,20,.95);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
  .tabs a{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:54px;justify-content:center;text-decoration:none;color:var(--mut);font-size:11px;font-weight:700;position:relative}
  .tabs a svg{width:23px;height:23px}
  .tabs a[aria-current=page]{color:var(--ink)}
@@ -185,16 +200,17 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
   <aside class="side">
     <a class="logo" href="#orders"><i class="cs"></i><span>Чілсесія<br><small>адмін-панель</small></span></a>
     <nav class="nav" aria-label="Розділи">
-      <a href="#orders">ICON:list Заявки<span class="badge nNew"></span></a>
-      <a href="#deadlines">ICON:cal Дедлайни<span class="badge nLate"></span></a>
-      <a href="#finance">ICON:money Фінанси</a>
+      <a href="#orders" data-roles="owner manager">ICON:list Заявки<span class="badge nNew"></span></a>
+      <a href="#jobs" data-roles="executor">ICON:list Роботи<span class="badge nFree"></span></a>
+      <a href="#deadlines" data-roles="owner manager">ICON:cal Дедлайни<span class="badge nLate"></span></a>
+      <a href="#finance" data-roles="owner">ICON:money Фінанси</a>
       <a href="#settings">ICON:gear Налаштування</a>
     </nav>
     <div class="who"><div id="whoName" style="font-weight:700"></div><button class="btn ghost sm" id="logout" type="button" style="margin-top:8px">Вийти</button></div>
   </aside>
 
   <main class="main">
-    <div class="demo" id="demoBar" hidden>● Демо-режим: це приклади заявок, вони зберігаються лише в цьому браузері. Підключіть базу в «Налаштуваннях».</div>
+    <div class="demo" id="demoBar" hidden>● Демо-режим: це приклади заявок, вони зберігаються лише в цьому браузері. <button class="btn ghost sm" type="button" id="demoRole" style="margin-left:8px">Подивитися як виконавець</button></div>
 
     <!-- ЗАЯВКИ -->
     <section data-view="orders">
@@ -207,10 +223,17 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
       <div class="list" id="list"></div>
     </section>
 
+    <!-- РОБОТИ (виконавець) -->
+    <section data-view="jobs">
+      <div class="top"><h1>Мої роботи</h1><button class="btn ghost sm" id="refreshJobs" type="button">↻ Оновити</button></div>
+      <div class="kpis" id="jobK"></div>
+      <div id="jobsBox"></div>
+    </section>
+
     <!-- ДЕДЛАЙНИ -->
     <section data-view="deadlines">
       <div class="top"><h1>Дедлайни</h1></div>
-      <p class="mut">Активні заявки за датою захисту або здачі.</p>
+      <p class="mut">Активні заявки за дедлайном здачі (тиждень до захисту).</p>
       <div id="dl"></div>
     </section>
 
@@ -226,6 +249,11 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
           <p class="small" style="margin-top:12px">Орієнтовний розрахунок: єдиний податок 5% і військовий збір 1% від доходу, ЄСВ — мінімальний за 2026 рік. Звіряйте з бухгалтером.</p></div>
       </div>
       <div class="panel" style="margin-top:14px">
+        <h3>Розподіл доходу за квартал</h3>
+        <div class="tax" id="splitQ"></div>
+        <p class="small" style="margin-top:10px">Рахується з кожного платежу: маркетинг — фіксований відсоток, виконавцю — його частка в замовленні (пропорційно сплаченому). Решта після податків — тобі. Відсотки змінюються в «Налаштуваннях».</p>
+      </div>
+      <div class="panel" style="margin-top:14px">
         <h3>Книга надходжень за квартал <span><button class="btn ghost sm" id="csvQ" type="button">Копіювати CSV</button></span></h3>
         <div class="scroll"><table><thead><tr><th>Дата</th><th>№</th><th>Клієнт</th><th>Платіж</th><th class="n">Сума</th></tr></thead><tbody id="ledger"></tbody></table></div>
       </div>
@@ -234,7 +262,41 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
     <!-- НАЛАШТУВАННЯ -->
     <section data-view="settings">
       <div class="top"><h1>Налаштування</h1></div>
-      <div class="fin">
+      <div class="fin" data-roles="owner" style="margin-bottom:14px">
+        <div class="panel">
+          <h3>Команда</h3>
+          <p class="small" style="margin-bottom:12px">Менеджер бачить заявки й клієнтів, але не фінанси. Виконавець бачить лише затверджені роботи — без контактів клієнта й цін, тільки свою оплату. Підключіть кожному Telegram — туди приходитимуть нові роботи з кнопкою «Беру».</p>
+          <div class="team" id="team"></div>
+          <form id="addStaff" class="addst">
+            <div><label for="nsName">Ім'я</label><input id="nsName" required maxlength="60" placeholder="Оля"></div>
+            <div><label for="nsEmail">Пошта (для входу в адмінку)</label><input id="nsEmail" type="email" placeholder="необов'язково"></div>
+            <div><label for="nsRole">Роль</label><select id="nsRole"><option value="executor">Виконавець</option><option value="manager">Менеджер</option></select></div>
+            <button class="btn acc sm" type="submit" style="min-height:44px">Додати</button>
+          </form>
+          <div id="pwOut" hidden style="margin-top:12px"></div>
+        </div>
+        <div class="panel">
+          <h3>Розподіл доходу</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div><label for="spM">Маркетинг (реклама, соцмережі), %</label><input id="spM" type="number" min="0" max="100" step="1"></div>
+            <div><label for="spE">Виконавцю за замовчуванням, %</label><input id="spE" type="number" min="0" max="100" step="1"></div>
+          </div>
+          <p class="small" id="spHint" style="margin-top:10px"></p>
+          <button class="btn ghost sm" type="button" id="spSave" style="margin-top:10px">Зберегти</button>
+          <p class="small" style="margin-top:10px">Коли призначаєш виконавця, його оплата підставляється як цей відсоток від вартості — її можна змінити в картці заявки. Якщо роботу ведеш сама, частка виконавця твоя.</p>
+        </div>
+      </div>
+      <div class="fin" style="margin-bottom:14px">
+        <div class="panel">
+          <h3>Мій профіль</h3>
+          <dl class="kv" id="meInfo"></dl>
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px;align-items:end" data-live="1">
+            <div><label for="myPw">Новий пароль</label><input id="myPw" type="password" autocomplete="new-password" minlength="8" placeholder="від 8 символів"></div>
+            <button class="btn ghost sm" type="button" id="myPwSave" style="min-height:44px">Змінити пароль</button>
+          </div>
+        </div>
+      </div>
+      <div class="fin" data-roles="owner">
         <div class="panel">
           <h3>Підключення бази Supabase</h3>
           <p class="mut" id="connState" style="margin-bottom:14px"></p>
@@ -242,7 +304,7 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
             <li><span>Зареєструйтеся на <b>supabase.com</b> і створіть проєкт (регіон — Frankfurt).</span></li>
             <li><span>Відкрийте <b>SQL Editor</b>, вставте вміст файлу <code>supabase.sql</code> і натисніть <b>Run</b>.</span></li>
             <li><span>У <b>Authentication → Users</b> створіть користувача зі своєю поштою й паролем. В <b>Authentication → Sign In / Providers</b> вимкніть «Allow new users to sign up».</span></li>
-            <li><span>У SQL Editor виконайте: <code>insert into admins (email) values ('ваша@пошта');</code></span></li>
+            <li><span>У SQL Editor виконайте: <code>insert into admins (email) values ('ваша@пошта');</code>, а потім ще раз блок «7. Команда» з <code>supabase.sql</code> — ви станете власником. Решту людей додавайте вище, у «Команді».</span></li>
             <li><span>У <b>Project Settings → API</b> скопіюйте <b>Project URL</b> і <b>anon public key</b> та вставте їх у блок <code>SUPABASE</code> на початку скрипта в цьому файлі й у файлі сайту.</span></li>
           </ol>
           <h3 style="margin-top:24px">Telegram-бот</h3>
@@ -273,9 +335,10 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
 </div>
 
 <nav class="tabs" id="tabs" hidden aria-label="Розділи">
-  <a href="#orders">ICON:list<span>Заявки</span><span class="badge nNew"></span></a>
-  <a href="#deadlines">ICON:cal<span>Дедлайни</span><span class="badge nLate"></span></a>
-  <a href="#finance">ICON:money<span>Фінанси</span></a>
+  <a href="#orders" data-roles="owner manager">ICON:list<span>Заявки</span><span class="badge nNew"></span></a>
+  <a href="#jobs" data-roles="executor">ICON:list<span>Роботи</span><span class="badge nFree"></span></a>
+  <a href="#deadlines" data-roles="owner manager">ICON:cal<span>Дедлайни</span><span class="badge nLate"></span></a>
+  <a href="#finance" data-roles="owner">ICON:money<span>Фінанси</span></a>
   <a href="#settings">ICON:gear<span>Ще</span></a>
 </nav>
 
@@ -292,7 +355,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
    SUPABASE — дані проєкту (Project Settings → API). Порожньо — демо-режим.
    PAY — ті самі реквізити ФОП, що на сайті: для посилань і QR на оплату. */
 const SUPABASE = { url: "https://aedkvaiehistfoqvohib.supabase.co", anonKey: "sb_publishable_X4nT_dnQVbo8kLIsyLQHfA_dZG9hU0O" };
-const PAY = { name: "ФОП Коваленко Олена Петрівна", iban: "UA000000000000000000000000000", code: "0000000000" };
+const PAY = { name: "ФОП Мартинюк Владислава Михайлівна", iban: "UA000000000000000000000000000", code: "0000000000" };
+const BOT = "chilsesiia_bot";   // username Telegram-бота без @
 const ESV_QUARTER = 5707.02;   // мінімальний ЄСВ за квартал, 2026
 const EP_RATE = 0.05, VZ_RATE = 0.01;
 
@@ -332,6 +396,15 @@ const qrSvg = url => { try{ const q=qrcode(0,"L"); q.addData(url); q.make(); ret
 /* ---------- Сховище: Supabase або демо ---------- */
 const LIVE = !!(SUPABASE.url && SUPABASE.anonKey);
 let sb = null, orders = [];
+let ME = { id: "demo-owner", name: "Власник", role: "owner", email: "" }, STAFF = [], SPLIT = { marketing: 15, executor: 50 }, JOBS = [];
+const ROLE_NAME = { owner: "Власник", manager: "Менеджер", executor: "Виконавець" };
+const isOwner = () => ME.role === "owner", isAdmin = () => ME.role === "owner" || ME.role === "manager";
+const rnd = (n, A="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789") => { const r=new Uint32Array(n); crypto.getRandomValues(r); return Array.from(r,x=>A[x%A.length]).join(""); };
+// внутрішній дедлайн: за тиждень до захисту, але не раніше завтра
+const autoDeadline = defense => { if(!defense) return null; const d=new Date(defense), t=today(); const w=new Date(d.getTime()-7*864e5), tm=new Date(t.getTime()+864e5); const x = w>tm?w:tm; return iso(x>d?d:x); };
+const deadlineOf = o => o.deadline || autoDeadline(o.defense);
+const staffName = id => (STAFF.find(x=>x.id===id)||{}).name || (id===ME.id?ME.name:"виконавець");
+const execPayDefault = o => Math.round((o.total||0)*(SPLIT.executor||0)/100/10)*10;
 
 function seed(){
   const t = today(), d = n => iso(new Date(t.getTime()+n*864e5)), at = n => new Date(t.getTime()-n*864e5+10*36e5).toISOString();
@@ -365,6 +438,47 @@ const DB = {
     const { error } = await sb.from("orders").update(patch).eq("id",id);
     if(error){ toast("Не збережено: "+error.message); return false; } return true;
   },
+  async loadTeam(){
+    if(!LIVE){ STAFF = ls.get("staff",null) || [{id:"demo-owner",name:"Власник",role:"owner",email:"",active:true,tg_chat_id:1},{id:"demo-e1",name:"Оля",role:"executor",email:"olya@example.com",active:true,tg_chat_id:null,tg_code:null},{id:"demo-e2",name:"Петро",role:"executor",email:"",active:true,tg_chat_id:2}]; ls.set("staff",STAFF); SPLIT = ls.get("split",SPLIT); ME = ls.get("demoRole","owner")==="owner" ? STAFF[0] : STAFF[1]; return true; }
+    const { data: u } = await sb.auth.getUser(); const email = (u.user?.email||"").toLowerCase();
+    const { data: me } = await sb.from("staff").select("*").eq("email", email).eq("active", true).maybeSingle();
+    if(!me) return false;
+    ME = me;
+    if(isAdmin()){
+      const { data: st } = await sb.from("staff").select("*").order("created_at"); STAFF = st || [me];
+      const { data: sp } = await sb.from("settings").select("value").eq("key","split").maybeSingle(); if(sp?.value) SPLIT = { ...SPLIT, ...sp.value };
+    } else STAFF = [me];
+    return true;
+  },
+  async staffSave(row){
+    if(!LIVE){ if(row.id){ Object.assign(STAFF.find(x=>x.id===row.id),row); } else STAFF.push({...row,id:"demo-"+rnd(6),active:true}); ls.set("staff",STAFF); return true; }
+    const q = row.id ? sb.from("staff").update(row).eq("id",row.id) : sb.from("staff").insert(row);
+    const { error } = await q; if(error){ toast(/duplicate|unique/i.test(error.message)?"Така пошта вже є в команді":"Не збережено: "+error.message); return false; }
+    await DB.loadTeam(); return true;
+  },
+  async staffRemove(id){
+    if(!LIVE){ STAFF = STAFF.filter(x=>x.id!==id); ls.set("staff",STAFF); return true; }
+    const { error } = await sb.from("staff").delete().eq("id",id); if(error){ toast("Не видалено: "+error.message); return false; }
+    await DB.loadTeam(); return true;
+  },
+  async saveSplit(v){
+    SPLIT = v; if(!LIVE){ ls.set("split",v); return true; }
+    const { error } = await sb.from("settings").upsert({ key:"split", value:v }); if(error){ toast("Не збережено: "+error.message); return false; } return true;
+  },
+  async loadJobs(){
+    if(!LIVE){ JOBS = orders.filter(o=>o.approved&&!o.archived&&(o.executor_id===ME.id||(!o.executor_id&&o.status<LAST))).map(o=>({...o,services:itemsText(o),mine:o.executor_id===ME.id,deadline:deadlineOf(o)})); return; }
+    const { data, error } = await sb.rpc("exec_orders"); if(error){ toast("Помилка завантаження"); console.error(error); return; } JOBS = data||[];
+  },
+  async take(id){
+    if(!LIVE){ const o=orders.find(x=>x.id===id); if(o.executor_id) return false; Object.assign(o,{executor_id:ME.id,taken_at:new Date().toISOString(),taken_via:"self"}); ls.set("orders",orders); return true; }
+    const { data, error } = await sb.rpc("exec_take",{ p_id:id }); if(error){ toast("Помилка: "+error.message); return false; } return !!data;
+  },
+  async userAccess(staffId, password){
+    if(!LIVE) return { ok:true, created:true };
+    const { data: { session } } = await sb.auth.getSession();
+    try{ const r = await fetch(SUPABASE.url+"/functions/v1/zalik-bot?api=user",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({staff_id:staffId,password})}); return await r.json(); }
+    catch(_){ return { error:"Немає зв'язку з ботом (Edge Function)" }; }
+  },
   async remove(id){
     orders = orders.filter(x=>x.id!==id);
     if(!LIVE){ ls.set("orders",orders); return; }
@@ -379,15 +493,15 @@ const itemsText = o => itemsArr(o).map(i=>i.t).join(", ");
 const active = o => !o.archived && o.status<LAST;
 const initials = n => String(n||"?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
 function dueLabel(o){
-  const d = daysTo(o.defense); if(d===null) return {t:"без дати",c:""};
+  const dl = deadlineOf(o), d = daysTo(dl); if(d===null) return {t:"без дати",c:""};
   if(o.status===LAST) return {t:dmy(o.defense),c:""};
   if(d<0) return {t:"прострочено "+(-d)+" "+plural(d,"день","дні","днів"),c:"late"};
   if(d===0) return {t:"сьогодні",c:"late"};
-  return {t:"через "+d+" "+plural(d,"день","дні","днів"),c:d<=7?"soon":""};
+  return {t:"здати через "+d+" "+plural(d,"день","дні","днів"),c:d<=3?"soon":""};
 }
 
 /* ---------- Заявки ---------- */
-const FILTERS = [["all","Усі",o=>!o.archived],["new","Нові",o=>!o.archived&&o.status===0],["pay","Чекають оплату",o=>!o.archived&&((o.status<=1&&!o.paid1)||(o.status===3&&!o.paid2))],["work","В роботі",o=>!o.archived&&o.status>=1&&o.status<LAST],["done","Готові",o=>!o.archived&&o.status===LAST],["arch","Архів",o=>o.archived]];
+const FILTERS = [["all","Усі",o=>!o.archived],["new","Нові",o=>!o.archived&&o.status===0],["pay","Чекають оплату",o=>!o.archived&&((o.status<=1&&!o.paid1)||(o.status===3&&!o.paid2))],["work","В роботі",o=>!o.archived&&o.status>=1&&o.status<LAST],["noexec","Без виконавця",o=>active(o)&&!o.executor_id],["done","Готові",o=>!o.archived&&o.status===LAST],["arch","Архів",o=>o.archived]];
 let filter = "all", openId = null;
 
 function renderKpis(){
@@ -396,19 +510,20 @@ function renderKpis(){
   const nNew = orders.filter(o=>!o.archived&&o.status===0).length;
   const work = orders.filter(o=>!o.archived&&o.status>=1&&o.status<LAST).length;
   const wait2 = orders.filter(o=>!o.archived&&o.status===3&&!o.paid2).length;
-  $("kpis").innerHTML = `<div class="kpi hot"><span>Надійшло цього місяця</span><b>${fmt(monthIn)}</b></div>
+  const noEx = orders.filter(o=>active(o)&&!o.executor_id).length;
+  $("kpis").innerHTML = (isOwner()?`<div class="kpi hot"><span>Надійшло цього місяця</span><b>${fmt(monthIn)}</b></div>`:`<div class="kpi hot"><span>Без виконавця</span><b>${noEx}</b></div>`) + `
     <div class="kpi"><span>Нові заявки</span><b>${nNew}</b></div>
     <div class="kpi"><span>В роботі</span><b>${work}</b></div>
     <div class="kpi"><span>Чекають 2-гу частину</span><b>${wait2}</b></div>`;
   document.querySelectorAll(".nNew").forEach(e=>e.textContent=nNew||"");
-  const late = orders.filter(o=>active(o)&&daysTo(o.defense)!==null&&daysTo(o.defense)<=3).length;
+  const late = orders.filter(o=>active(o)&&daysTo(deadlineOf(o))!==null&&daysTo(deadlineOf(o))<=3).length;
   document.querySelectorAll(".nLate").forEach(e=>e.textContent=late||"");
 }
 function rowHtml(o){
   const due = dueLabel(o), rest = (o.total||0)-paid(o);
   return `<button class="row" type="button" data-id="${esc(o.id)}" aria-current="${o.id===openId}">
     <span class="av ${o.status===0&&!o.archived?"new":""}">${esc(initials(o.name))}</span>
-    <span class="t">${esc(o.name)} · №${esc(o.no)}${o.source==="telegram"?' <span title="Заявка з Telegram">✈️</span>':""}${o.tg_chat_id?' <span title="Сповіщення в Telegram підключено">🔔</span>':""}<span class="pill pillm st${o.status}">${SHORT[o.status]}</span><small>${esc(o.subject||"")}${o.subject?" — ":""}${esc(itemsText(o))}</small></span>
+    <span class="t">${esc(o.name)} · №${esc(o.no)}${o.source==="telegram"?' <span title="Заявка з Telegram">✈️</span>':""}${o.tg_chat_id?' <span title="Сповіщення в Telegram підключено">🔔</span>':""}${o.status<LAST&&!o.archived?(o.executor_id?`<span class="ex">👤 ${esc(staffName(o.executor_id))}</span>`:o.approved?`<span class="ex no">шукаємо виконавця</span>`:o.status>0?`<span class="ex no">не затверджено</span>`:""):""}<span class="pill pillm st${o.status}">${SHORT[o.status]}</span><small>${esc(o.subject||"")}${o.subject?" — ":""}${esc(itemsText(o))}</small></span>
     <span class="d ${due.c}">${esc(due.t)}<small>${esc(o.level||"")}</small></span>
     <span class="pillc"><span class="pill st${o.status}">${SHORT[o.status]}</span></span>
     <span class="sum">${fmt(o.total)}<small class="${rest<=0&&o.total?"okc":"mut"}">${rest<=0&&o.total?"оплачено":"сплачено "+fmt(paid(o))}</small></span>
@@ -449,6 +564,21 @@ function openOrder(id){
     <div class="dh"><div><h2>№${esc(o.no)} · ${esc(o.name)}</h2><p class="small">Створено ${new Date(o.created_at).toLocaleString("uk-UA",{dateStyle:"medium",timeStyle:"short"})} · <span class="${due.c}">${esc(due.t)}</span></p></div><button class="x" type="button" id="dClose" aria-label="Закрити">✕</button></div>
     <div class="sec"><div class="contact"><b>${esc(o.contact)}</b>${tg?`<a class="btn acc sm" href="${esc(tg)}" target="_blank" rel="noopener">Написати в Telegram</a>`:""}<button class="btn ghost sm" type="button" data-copy="${esc(o.contact)}">Копіювати</button></div></div>
     <div class="sec"><h3>Етап <span class="small" style="font-weight:600">натисніть на крок, щоб змінити</span><span class="saved" id="svSt">Збережено</span></h3><div class="steps" id="steps">${STAGES.map((s,i)=>`<button type="button" data-st="${i}" class="${i<o.status?"done":i===o.status?"cur":""}"><span class="ic">${i<o.status?"✓":i+1}</span>${s}</button>`).join("")}</div></div>
+    <div class="sec"><h3>Виконавець і дедлайн <span class="saved" id="svEx">Збережено</span></h3>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
+        <div><label for="dDl">Здати до (внутрішній дедлайн)</label><input id="dDl" type="date" value="${esc(deadlineOf(o)||"")}"><p class="small" style="margin-top:4px">Захист: ${dmy(o.defense)} · авто — за 7 днів</p></div>
+        <div><label for="dEx">Виконавець</label><select id="dEx"><option value="">— не призначено —</option>${STAFF.filter(x=>x.active!==false).map(x=>`<option value="${esc(x.id)}" ${x.id===o.executor_id?"selected":""}>${esc(x.name)}${x.id===ME.id?" (я)":""} · ${ROLE_NAME[x.role].toLowerCase()}${x.role==="executor"&&!x.tg_chat_id?" · без Telegram":""}</option>`).join("")}</select>
+          ${o.executor_id&&o.taken_at?`<p class="small" style="margin-top:4px">${o.taken_via==="admin"?"Призначено":"Взяв(-ла) сам(а)"} ${new Date(o.taken_at).toLocaleDateString("uk-UA")}${o.taken_via==="bot"?" у боті":""}</p>`:""}</div>
+      </div>
+      ${isOwner()?`<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:10px"><div><label for="dPay">Оплата виконавцю, ₴ <span class="mut" style="font-weight:500">(${SPLIT.executor}% = ${fmt(execPayDefault(o))})</span></label><input id="dPay" type="number" min="0" step="10" value="${o.executor_pay||0}"></div><button class="btn ghost sm" type="button" id="dPayAuto" style="min-height:44px">${SPLIT.executor}%</button></div>
+      <div class="split3" style="margin-top:10px" id="dSplit"></div>`:""}
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+        <button class="btn ghost sm" type="button" id="dExSave">Зберегти</button>
+        ${o.approved?`<span class="okc small" style="align-self:center">✓ Затверджено ${o.approved_at?new Date(o.approved_at).toLocaleDateString("uk-UA"):""}${o.executor_id?"":" · чекає, поки хтось візьме"}</span>${o.executor_id?"":`<button class="btn ghost sm" type="button" id="dUnapprove">Зняти з розсилки</button>`}`
+          :`<button class="btn acc sm" type="button" id="dApprove">✅ Затвердити й відправити виконавцям</button>`}
+      </div>
+      <p class="small" style="margin-top:8px">Після затвердження всі виконавці отримують роботу в Telegram (без контактів клієнта й цін) — хто перший натисне «Беру», той і веде. Або признач виконавця сам(а).</p>
+    </div>
     <div class="sec"><h3>Оплата <span class="${rest<=0&&o.total?"okc":"mut"}" style="font-size:14px">${rest<=0&&o.total?"оплачено повністю":"залишок "+fmt(rest)}</span></h3>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:12px"><div><label for="dTotal">Погоджена вартість, ₴</label><input id="dTotal" type="number" min="0" step="10" value="${o.total||0}"></div><button class="btn ghost sm" type="button" id="saveTotal" style="min-height:44px">Зберегти</button></div>
       <div class="pay">
@@ -458,7 +588,7 @@ function openOrder(id){
       </div>
       ${rest>0?`<div class="qrw"><div class="qr">${qrSvg(restUrl)}</div><div><p class="small">QR на оплату залишку ${fmt(rest)}. Покажіть клієнту або надішліть посилання — відкриється його банк із заповненими реквізитами.</p><button class="btn ghost sm" type="button" data-copy="${esc(restUrl)}" style="margin-top:8px">Копіювати посилання на оплату залишку</button></div></div>`:""}
     </div>
-    <div class="sec"><h3>Що замовлено</h3><div class="items">${itemsArr(o).map(i=>`<div><span>${esc(i.t)}${i.u&&i.u!=="fix"?" × "+esc(i.q)+(i.u==="page"?" стор.":" год"):""}</span><span>${i.p?fmt(i.p*(i.u==="fix"?1:i.q)):"0 ₴"}</span></div>`).join("") || '<p class="small">—</p>'}
+    <div class="sec"><h3>Що замовлено</h3><div class="items">${itemsArr(o).map(i=>`<div><span>${esc(i.t)}${i.u&&i.u!=="fix"?" × "+esc(i.q)+(i.u==="page"?" стор.":" год"):""}</span><span>${i.p?fmt(i.p*(i.u==="fix"?1:i.q)):'<span class="okc">входить</span>'}</span></div>`).join("") || '<p class="small">—</p>'}
       ${o.promo?`<div><span class="mut">Промокод</span><span>${esc(o.promo)}</span></div>`:""}</div></div>
     <div class="sec"><h3>Про роботу</h3><dl class="kv">
       <dt>Джерело</dt><dd>${o.source==="telegram"?"Telegram-бот":"Сайт"}</dd><dt>Сповіщення</dt><dd>${o.tg_chat_id?'<span class="okc">🔔 Telegram підключено</span>':'<span class="mut">не підключено</span>'}</dd>
@@ -487,6 +617,20 @@ function openOrder(id){
   $("drawer").classList.add("on"); $("scrim").hidden = false;
   const flash = id => { const e=$(id); if(e){ e.classList.add("on"); setTimeout(()=>e.classList.remove("on"),1200); } };
   $("dClose").onclick = closeOrder;
+  const splitPreview = () => { const el=$("dSplit"); if(!el) return; const t=o.total||0, mk=Math.round(t*(SPLIT.marketing||0)/100), ex=$("dEx").value, mine=!ex||ex===ME.id, pay=mine?0:Math.max(0,parseInt($("dPay").value)||0), tax=Math.round(t*(EP_RATE+VZ_RATE));
+    el.innerHTML = `<div>Маркетинг ${SPLIT.marketing}%<b>${fmt(mk)}</b></div><div>Виконавцю<b>${mine?"—":fmt(pay)}</b></div><div>Тобі (до ЄСВ)<b>${fmt(t-mk-pay-tax)}</b></div>`; };
+  if($("dPay")){ $("dPay").oninput = splitPreview; $("dPayAuto").onclick = ()=>{ $("dPay").value = execPayDefault(o); splitPreview(); }; }
+  $("dEx").onchange = ()=>{ if($("dPay")){ const ex=$("dEx").value; if(ex&&ex!==ME.id&&!(+$("dPay").value)) $("dPay").value=execPayDefault(o); if(!ex||ex===ME.id) $("dPay").value=0; } splitPreview(); };
+  splitPreview();
+  const exPatch = () => { const ex=$("dEx").value||null, patch={ deadline:$("dDl").value||null };
+    if(ex!==(o.executor_id||null)){ Object.assign(patch,{ executor_id:ex, taken_at:ex?new Date().toISOString():null, taken_via:ex?"admin":null }); if(ex && !o.approved) Object.assign(patch,{approved:true, approved_at:new Date().toISOString()}); }
+    if($("dPay")) patch.executor_pay = Math.max(0,parseInt($("dPay").value)||0);
+    return patch; };
+  $("dExSave").onclick = async ()=>{ if(await DB.update(o.id,exPatch())){ toast("Збережено"); refreshAll(); openOrder(o.id); flash("svEx"); } };
+  if($("dApprove")) $("dApprove").onclick = async ()=>{ const patch={...exPatch(), approved:true, approved_at:new Date().toISOString()};
+    if(!patch.deadline){ toast("Спершу вкажи дедлайн здачі"); return; }
+    if(await DB.update(o.id,patch)){ toast(patch.executor_id||o.executor_id?"Затверджено, виконавця призначено":"Відправлено виконавцям у Telegram"); refreshAll(); openOrder(o.id); } };
+  if($("dUnapprove")) $("dUnapprove").onclick = async ()=>{ if(await DB.update(o.id,{approved:false,approved_at:null})){ toast("Знято з розсилки"); refreshAll(); openOrder(o.id); } };
   $("steps").onclick = async e=>{ const b=e.target.closest("[data-st]"); if(!b) return; if(await DB.update(o.id,{status:+b.dataset.st})){ refreshAll(); openOrder(o.id); flash("svSt"); } };
   const setStatus = async (st, note) => {
     st = Math.max(0,Math.min(LAST,st)); const patch = {status:st};
@@ -518,8 +662,8 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape" && openId) closeOrd
 
 /* ---------- Дедлайни ---------- */
 function renderDeadlines(){
-  const act = orders.filter(o=>active(o)).sort((a,b)=>(a.defense||"9999").localeCompare(b.defense||"9999"));
-  const g = [["Прострочено або сьогодні",o=>daysTo(o.defense)!==null&&daysTo(o.defense)<=0,"late"],["Найближчі 7 днів",o=>{const d=daysTo(o.defense);return d!==null&&d>0&&d<=7},"soon"],["Пізніше",o=>{const d=daysTo(o.defense);return d===null||d>7},""]];
+  const act = orders.filter(o=>active(o)).sort((a,b)=>(deadlineOf(a)||"9999").localeCompare(deadlineOf(b)||"9999"));
+  const g = [["Прострочено або сьогодні",o=>daysTo(deadlineOf(o))!==null&&daysTo(deadlineOf(o))<=0,"late"],["Найближчі 7 днів",o=>{const d=daysTo(deadlineOf(o));return d!==null&&d>0&&d<=7},"soon"],["Пізніше",o=>{const d=daysTo(deadlineOf(o));return d===null||d>7},""]];
   $("dl").innerHTML = g.map(([t,f,c])=>{ const r=act.filter(f); return `<div class="grp"><h3 class="${c}">${t} <span class="pill">${r.length}</span></h3><div class="list">${r.length?r.map(rowHtml).join(""):'<div class="empty">Немає</div>'}</div></div>`; }).join("");
 }
 
@@ -541,7 +685,14 @@ function renderFinance(){
   const ep = income*EP_RATE, vz = income*VZ_RATE;
   const expected = orders.filter(o=>!o.archived).reduce((s,o)=>s+Math.max(0,(o.total||0)-paid(o)),0);
   $("finK").innerHTML = `<div class="kpi hot"><span>Дохід за квартал</span><b>${fmt(income)}</b></div><div class="kpi"><span>Платежів</span><b>${inQ.length}</b></div><div class="kpi"><span>Податки за квартал</span><b>${fmt(ep+vz+ESV_QUARTER)}</b></div><div class="kpi"><span>Очікується від клієнтів</span><b>${fmt(expected)}</b></div>`;
-  $("tax").innerHTML = `<div><span>Єдиний податок 5%</span><span>${fmt2(ep)}</span></div><div><span>Військовий збір 1%</span><span>${fmt2(vz)}</span></div><div><span>ЄСВ за квартал (мінімум)</span><span>${fmt2(ESV_QUARTER)}</span></div><div class="tot"><span>Разом</span><span>${fmt2(ep+vz+ESV_QUARTER)}</span></div><div><span class="mut">Залишається вам</span><span>${fmt2(income-ep-vz-ESV_QUARTER)}</span></div>`;
+  $("tax").innerHTML = `<div><span>Єдиний податок 5%</span><span>${fmt2(ep)}</span></div><div><span>Військовий збір 1%</span><span>${fmt2(vz)}</span></div><div><span>ЄСВ за квартал (мінімум)</span><span>${fmt2(ESV_QUARTER)}</span></div><div class="tot"><span>Разом</span><span>${fmt2(ep+vz+ESV_QUARTER)}</span></div><div><span class="mut">Після податків (до маркетингу й виконавців)</span><span>${fmt2(income-ep-vz-ESV_QUARTER)}</span></div>`;
+  let mk=0, exs={};
+  inQ.forEach(p=>{ const o=orders.find(x=>x.no===p.no)||{}; mk += p.amount*(SPLIT.marketing||0)/100;
+    if(o.executor_id && o.executor_id!==ME.id && o.total>0 && o.executor_pay>0){ const v=p.amount*o.executor_pay/o.total; exs[o.executor_id]=(exs[o.executor_id]||0)+v; } });
+  const exTot = Object.values(exs).reduce((a,b)=>a+b,0);
+  $("splitQ").innerHTML = `<div><span>Дохід</span><span>${fmt2(income)}</span></div><div><span>Маркетинг ${SPLIT.marketing}%</span><span>−${fmt2(mk)}</span></div>`
+    + Object.entries(exs).map(([id,v])=>`<div><span class="mut">Виконавцю: ${esc(staffName(id))}</span><span>−${fmt2(v)}</span></div>`).join("")
+    + `<div><span>Податки (5% + 1% + ЄСВ)</span><span>−${fmt2(ep+vz+ESV_QUARTER)}</span></div><div class="tot"><span>Тобі</span><span>${fmt2(income-mk-exTot-ep-vz-ESV_QUARTER)}</span></div>`;
   $("ledger").innerHTML = inQ.length ? inQ.map(p=>`<tr><td>${dmy(p.date)}</td><td>${esc(p.no)}</td><td>${esc(p.name)}</td><td>${p.kind}</td><td class="n">${fmt(p.amount)}</td></tr>`).join("") : `<tr><td colspan="5" class="mut">У цьому кварталі надходжень немає.</td></tr>`;
   const t=today(), months=[]; for(let i=5;i>=0;i--){ const d=new Date(t.getFullYear(),t.getMonth()-i,1); months.push(d); }
   const sums = months.map(d=>payments().filter(p=>{ const x=new Date(p.date); return x.getFullYear()===d.getFullYear()&&x.getMonth()===d.getMonth(); }).reduce((s,p)=>s+p.amount,0));
@@ -554,30 +705,102 @@ $("csvQ").onclick = ()=>{ const [y,q]=$("qSel").value.split("-").map(Number); co
 $("csvAll").onclick = ()=> copy(["Номер;Створено;Статус;Ім'я;Контакт;Рівень;Предмет;Тема;Захист;Послуги;Вартість;Сплачено;Дослідження;База;Нотатки",...orders.map(o=>[o.no,dmy(o.created_at),STAGES[o.status],o.name,o.contact,o.level,o.subject,o.topic,dmy(o.defense),itemsText(o),o.total,paid(o),o.research,o.research_base,o.notes].map(csvCell).join(";"))].join("\n"));
 $("resetDemo").onclick = ()=>{ if(LIVE){ toast("Доступно лише в демо-режимі"); return; } orders=seed(); ls.set("orders",orders); refreshAll(); toast("Демо-дані скинуто"); };
 $("resetDemo").hidden = LIVE;
+$("demoRole").onclick = ()=>{ ls.set("demoRole", ls.get("demoRole","owner")==="owner"?"executor":"owner"); location.hash=""; location.reload(); };
+if(!LIVE && ls.get("demoRole","owner")==="executor") $("demoRole").textContent = "Повернутися як власник";
 $("genSecret").onclick = ()=>{ const A="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"; const r=new Uint32Array(40); crypto.getRandomValues(r); const v=Array.from(r,x=>A[x%A.length]).join(""); $("secretOut").textContent=v; copy(v); };
 
+/* ---------- Команда (власник) ---------- */
+const tgLinkFor = code => `https://t.me/${BOT}?start=s_${code}`;
+function renderTeam(){
+  if(!$("team")) return;
+  $("team").innerHTML = STAFF.map(x=>`<div class="tm"><div class="h"><div><b>${esc(x.name)}</b>${x.id===ME.id?" (я)":""} <span class="pill">${ROLE_NAME[x.role]}</span>${x.active===false?' <span class="pill">вимкнено</span>':""}<div class="small">${esc(x.email||"без пошти — лише Telegram")} · ${x.tg_chat_id?'<span class="okc">Telegram підключено</span>':'Telegram не підключено'}${x.user_id||x.role==="owner"?" · є вхід в адмінку":""}</div></div></div>
+    ${x.role==="owner"?"":`<div class="a">
+      <button class="btn ghost sm" type="button" data-tm="tg" data-id="${esc(x.id)}">${x.tg_chat_id?"Перепідключити Telegram":"Посилання для Telegram"}</button>
+      ${x.email?`<button class="btn ghost sm" type="button" data-tm="pw" data-id="${esc(x.id)}">${x.user_id?"Новий пароль":"Створити вхід в адмінку"}</button>`:""}
+      <button class="btn ghost sm" type="button" data-tm="act" data-id="${esc(x.id)}">${x.active===false?"Увімкнути":"Вимкнути"}</button>
+      <button class="btn ghost sm" type="button" data-tm="del" data-id="${esc(x.id)}" style="color:var(--acc)">Видалити</button></div>`}</div>`).join("");
+  $("spM").value = SPLIT.marketing; $("spE").value = SPLIT.executor; spHint();
+}
+function spHint(){ const m=+$("spM").value||0, e=+$("spE").value||0, t=1800;
+  $("spHint").innerHTML = `Приклад для курсової ${fmt(t)}: маркетинг ${fmt(t*m/100)}, виконавцю ${fmt(t*e/100)}, податки ~${fmt(t*0.06)}, тобі ~<b>${fmt(t*(100-m-e-6)/100)}</b> (${100-m-e-6}%). Якщо робиш сама — тобі ~${fmt(t*(100-m-6)/100)}.`; }
+$("spM").oninput = spHint; $("spE").oninput = spHint;
+$("spSave").onclick = async ()=>{ const v={marketing:Math.min(100,Math.max(0,+$("spM").value||0)), executor:Math.min(100,Math.max(0,+$("spE").value||0))}; if(v.marketing+v.executor>94){ toast("Разом забагато — нічого не лишиться"); return; } if(await DB.saveSplit(v)){ toast("Збережено"); refreshAll(); } };
+$("addStaff").addEventListener("submit", async e=>{ e.preventDefault();
+  const row = { name:$("nsName").value.trim(), email:$("nsEmail").value.trim().toLowerCase()||null, role:$("nsRole").value };
+  if(!row.name) return;
+  if(await DB.staffSave(row)){ $("nsName").value=""; $("nsEmail").value=""; toast("Додано. Тепер надішли посилання для Telegram"); renderTeam(); } });
+$("team").addEventListener("click", async e=>{ const b=e.target.closest("[data-tm]"); if(!b) return; const x=STAFF.find(y=>y.id===b.dataset.id); if(!x) return;
+  const out = $("pwOut");
+  if(b.dataset.tm==="tg"){ const code=rnd(12); if(await DB.staffSave({id:x.id,tg_code:code})){ const link=tgLinkFor(code); out.hidden=false; out.innerHTML=`<p class="small">Надішли ${esc(x.name)} це посилання — відкриє бота й підключить до команди (одноразове):</p><div class="pwbox">${esc(link)}</div><button class="btn ghost sm" type="button" data-copy="${esc(link)}" style="margin-top:8px">Копіювати</button>`; out.querySelector("[data-copy]").onclick=()=>copy(link); copy(link); renderTeam(); } }
+  if(b.dataset.tm==="pw"){ const pw=rnd(4)+"-"+rnd(4)+"-"+rnd(4); b.disabled=true; const r=await DB.userAccess(x.id,pw); b.disabled=false;
+    if(r?.ok){ await DB.loadTeam(); renderTeam(); out.hidden=false; out.innerHTML=`<p class="small">Вхід для ${esc(x.name)}: адреса <b>${esc(location.href.split("#")[0])}</b>, пошта <b>${esc(x.email)}</b>, пароль (показується один раз — надішли особисто, потім можна змінити в «Мій профіль»):</p><div class="pwbox">${esc(pw)}</div><button class="btn ghost sm" type="button" id="pwCopy" style="margin-top:8px">Копіювати пароль</button>`; $("pwCopy").onclick=()=>copy(pw); }
+    else toast(r?.error||"Не вдалося"); }
+  if(b.dataset.tm==="act"){ if(await DB.staffSave({id:x.id,active:x.active===false})) renderTeam(); }
+  if(b.dataset.tm==="del"){ if(b.dataset.sure){ if(await DB.staffRemove(x.id)){ toast("Видалено"); renderTeam(); refreshAll(); } } else { b.dataset.sure="1"; b.textContent="Точно? Ще раз"; } }
+});
+function renderProfile(){
+  const link = !ME.tg_chat_id && ME.tg_code ? tgLinkFor(ME.tg_code) : "";
+  $("meInfo").innerHTML = `<dt>Ім'я</dt><dd>${esc(ME.name)}</dd><dt>Роль</dt><dd>${ROLE_NAME[ME.role]}</dd><dt>Пошта</dt><dd>${esc(ME.email||"—")}</dd><dt>Telegram</dt><dd>${ME.tg_chat_id?'<span class="okc">підключено</span>':link?`<a href="${esc(link)}" target="_blank" rel="noopener">Підключити</a>`:"не підключено — попроси посилання у власника"}</dd>`;
+}
+$("myPwSave").onclick = async ()=>{ const v=$("myPw").value; if(v.length<8){ toast("Від 8 символів"); return; } if(!LIVE){ toast("У демо не працює"); return; } const { error } = await sb.auth.updateUser({ password:v }); if(error) toast("Не вдалося: "+error.message); else { $("myPw").value=""; toast("Пароль змінено"); } };
+
+/* ---------- Роботи (виконавець) ---------- */
+function jobHtml(j, kind){
+  const dl = j.deadline, d = daysTo(dl);
+  return `<div class="job"><div class="h" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h3>№${esc(j.no)} · ${esc(j.subject||"")}</h3>${j.executor_pay>0?`<span class="pill okc">${fmt(j.executor_pay)}</span>`:""}</div>
+    ${j.topic?`<div>📌 ${esc(j.topic)}</div>`:""}
+    <div class="meta"><span class="pill">${esc(j.level||"")}</span><span class="pill">${j.pages?j.pages+" стор.":"обсяг уточнити"}</span>${j.program?`<span class="pill">${esc(j.program)}</span>`:""}<span class="pill">унікальність ${esc(j.uniq||"за вимогами")}</span>${kind!=="free"?`<span class="pill st${j.status}">${SHORT[j.status]}</span>`:""}</div>
+    <div class="small">${esc(j.services||"")}</div>
+    ${j.research&&j.research!=="немає"?`<div class="small">🔬 ${esc(j.research)}${j.research_base?" · "+esc(j.research_base):""}${j.research_help?" · допомога з: "+esc(j.research_help):""}</div>`:""}
+    ${j.ready?`<div class="small">📂 ${esc(j.ready)}</div>`:""}${j.message?`<div class="small">💬 ${esc(j.message)}</div>`:""}
+    <div><b class="${d!==null&&d<=3&&j.status<LAST?"late":""}">⏰ Здати до ${dmy(dl)}</b> <span class="mut small">· захист ${dmy(j.defense)}</span></div>
+    ${kind==="free"?`<button class="btn acc sm" type="button" data-take="${esc(j.id)}" style="justify-self:start">✋ Беру</button>`:""}</div>`;
+}
+function renderJobs(){
+  const mine = JOBS.filter(j=>j.mine&&j.status<LAST), free = JOBS.filter(j=>!j.mine), done = JOBS.filter(j=>j.mine&&j.status===LAST);
+  const sum = a => a.reduce((s,j)=>s+(j.executor_pay||0),0);
+  $("jobK").innerHTML = `<div class="kpi hot"><span>Зароблено (завершені)</span><b>${fmt(sum(done))}</b></div><div class="kpi"><span>Буде за поточні</span><b>${fmt(sum(mine))}</b></div><div class="kpi"><span>Мої в роботі</span><b>${mine.length}</b></div><div class="kpi"><span>Вільні</span><b>${free.length}</b></div>`;
+  document.querySelectorAll(".nFree").forEach(e=>e.textContent=free.length||"");
+  const grp = (t,a,k,empty) => `<div class="grp"><h3>${t} <span class="pill">${a.length}</span></h3><div style="display:grid;gap:10px">${a.length?a.map(j=>jobHtml(j,k)).join(""):`<div class="empty">${empty}</div>`}</div></div>`;
+  $("jobsBox").innerHTML = grp("В роботі",mine,"mine","Поки немає — візьми вільну роботу нижче або в Telegram-боті.") + grp("Вільні роботи",free,"free","Вільних робіт немає. Нові приходитимуть і в Telegram.") + (done.length?grp("Завершені",done,"done",""):"");
+}
+$("jobsBox").addEventListener("click", async e=>{ const b=e.target.closest("[data-take]"); if(!b) return; b.disabled=true;
+  if(await DB.take(b.dataset.take)) toast("Робота твоя! 🎉"); else toast("Цю роботу вже взяли");
+  await DB.loadJobs(); renderJobs(); });
+$("refreshJobs").onclick = async ()=>{ await DB.loadJobs(); renderJobs(); toast("Оновлено"); };
+
+function applyRole(){
+  document.querySelectorAll("[data-roles]").forEach(el=>el.classList.toggle("rh", !el.dataset.roles.split(" ").includes(ME.role)));
+  document.querySelectorAll("[data-live]").forEach(el=>el.hidden=!LIVE);
+}
+
 /* ---------- Роутинг і старт ---------- */
-const VIEWS=["orders","deadlines","finance","settings"];
+const VIEWS=["orders","jobs","deadlines","finance","settings"];
+const ALLOWED = { owner:["orders","deadlines","finance","settings"], manager:["orders","deadlines","settings"], executor:["jobs","settings"] };
 function route(){
-  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "orders";
+  const ok = ALLOWED[ME.role]||["settings"], h = location.hash.slice(1);
+  const v = ok.includes(h) ? h : ok[0];
   document.querySelectorAll("[data-view]").forEach(s=>s.classList.toggle("on",s.dataset.view===v));
   document.querySelectorAll(".nav a,.tabs a").forEach(a=>{ if(a.getAttribute("href")==="#"+v) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   if(openId) closeOrder();
   window.scrollTo(0,0);
 }
-function refreshAll(){ renderKpis(); renderList(); renderDeadlines(); renderFinance(); }
+function refreshAll(){ renderProfile(); if(ME.role==="executor"){ renderJobs(); return; } renderKpis(); renderList(); renderDeadlines(); if(isOwner()){ renderFinance(); renderTeam(); } }
 window.addEventListener("hashchange",route);
-$("refresh").onclick = async ()=>{ await DB.load(); refreshAll(); toast("Оновлено"); };
+$("refresh").onclick = async ()=>{ await DB.load(); await DB.loadTeam(); refreshAll(); toast("Оновлено"); };
 
 $("payInfo").innerHTML = `<dt>Отримувач</dt><dd>${esc(PAY.name)}</dd><dt>IBAN</dt><dd>${esc(PAY.iban)}</dd><dt>РНОКПП</dt><dd>${esc(PAY.code)}</dd>`;
 $("connState").innerHTML = LIVE ? `<span class="okc">● Підключено:</span> ${esc(SUPABASE.url)}` : `<span style="color:var(--warn)">● Демо-режим.</span> Щоб заявки з сайту з'являлися тут, підключіть базу за кроками нижче.`;
 
 async function showApp(){
+  if(!(await DB.loadTeam())){ $("login").hidden=false; $("app").hidden=true; $("lErr").textContent="Цій пошті ще не надано доступ. Попроси власника додати тебе в «Команду»."; await sb.auth.signOut(); return; }
   $("login").hidden = true; $("app").hidden = false; $("tabs").hidden = false; $("demoBar").hidden = LIVE;
-  if(LIVE){ const { data } = await sb.auth.getUser(); $("whoName").textContent = data.user?.email || ""; } else $("whoName").textContent = "Демо-режим";
+  $("whoName").innerHTML = esc(ME.name) + `<div class="small mut" style="font-weight:500">${ROLE_NAME[ME.role]}${LIVE?"":" · демо"}</div>`;
   $("logout").hidden = !LIVE;
-  await DB.load(); quarterOptions(); refreshAll(); route();
-  if(LIVE) setInterval(async()=>{ if(!openId){ const n=orders.length; await DB.load(); refreshAll(); if(orders.length>n) toast("Нова заявка!"); } },60000);
+  applyRole();
+  if(ME.role==="executor") await DB.loadJobs(); else { await DB.load(); quarterOptions(); }
+  refreshAll(); route();
+  if(LIVE) setInterval(async()=>{ if(openId) return; if(ME.role==="executor"){ const n=JOBS.length; await DB.loadJobs(); renderJobs(); if(JOBS.length>n) toast("Нова робота!"); } else { const n=orders.length; await DB.load(); refreshAll(); if(orders.length>n) toast("Нова заявка!"); } },60000);
 }
 $("loginF").addEventListener("submit", async e=>{
   e.preventDefault(); $("lErr").textContent="";

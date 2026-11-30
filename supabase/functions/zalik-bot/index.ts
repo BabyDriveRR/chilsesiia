@@ -127,6 +127,70 @@ async function ordersOfChat(chat: number) {
 }
 const linkChat = (id: string, chat: number) => db(`orders?id=eq.${id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ tg_chat_id: chat }) });
 
+// ---------- Команда: виконавці й менеджери ----------
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STAFF_COLS = "id,name,role,active,tg_chat_id,email,user_id";
+const JOB_COLS = "id,no,status,level,subject,topic,pages,items,ready,program,uniq,research,research_base,research_from,research_to,research_help,message,deadline,defense,executor_pay,executor_id,approved,archived,exec_msgs";
+const ROLE_NAME: Record<string, string> = { owner: "власник", manager: "менеджер", executor: "виконавець" };
+const STAFF_MENU = { keyboard: [[{ text: "📋 Мої роботи" }, { text: "🆕 Вільні роботи" }]], resize_keyboard: true, is_persistent: true };
+async function staffByChat(chat: number) {
+  const r = await db(`staff?tg_chat_id=eq.${chat}&active=eq.true&select=${STAFF_COLS}`);
+  return r.ok && r.data?.[0] ? r.data[0] : null;
+}
+async function staffById(id: string) {
+  if (!UUID.test(String(id || ""))) return null;
+  const r = await db(`staff?id=eq.${id}&select=${STAFF_COLS}`);
+  return r.ok && r.data?.[0] ? r.data[0] : null;
+}
+async function executorChats(): Promise<number[]> {
+  const r = await db(`staff?role=eq.executor&active=eq.true&tg_chat_id=not.is.null&select=tg_chat_id`);
+  return r.ok ? r.data.map((x: any) => x.tg_chat_id) : [];
+}
+// кому з команди слати службові сповіщення: ADMIN_CHAT_ID + підключені власник і менеджери
+async function adminChats(): Promise<string[]> {
+  const out = new Set<string>(); const c = cfg();
+  if (c.admin) out.add(String(c.admin));
+  const r = await db(`staff?role=in.(owner,manager)&active=eq.true&tg_chat_id=not.is.null&select=tg_chat_id`);
+  if (r.ok) r.data.forEach((x: any) => out.add(String(x.tg_chat_id)));
+  return [...out];
+}
+// картка роботи для виконавця: без контактів клієнта й цін
+function jobCard(o: any) {
+  const svc = (Array.isArray(o.items) ? o.items : []).map((i: any) => i.t).join(", ");
+  const res = o.research && o.research !== "немає"
+    ? `\n🔬 Дослідження: ${esc(o.research)}${o.research_base ? `\n   ${esc(o.research_base)}${o.research_from ? `, ${dmy(o.research_from)}–${dmy(o.research_to)}` : ""}` : ""}${o.research_help ? `\n   Допомога з: ${esc(o.research_help)}` : ""}` : "";
+  return `<b>Робота №${esc(o.no)}</b>\n🎓 ${esc(o.level || "")}${o.subject ? " · " + esc(o.subject) : ""}${o.topic ? "\n📌 " + esc(o.topic) : ""}` +
+    `\n📄 Обсяг: ${o.pages ? o.pages + " стор." : "уточнити"}${svc ? "\n🧾 " + esc(svc) : ""}${o.ready ? "\n📂 Що вже є: " + esc(o.ready) : ""}${res}` +
+    `${o.program ? "\n🧮 Програма: " + esc(o.program) : ""}\n✅ Унікальність: ${esc(o.uniq || "за вимогами закладу")} (Plag)` +
+    `${o.message ? "\n💬 " + esc(String(o.message).slice(0, 500)) : ""}` +
+    `\n\n⏰ <b>Здати до: ${dmy(o.deadline || o.defense)}</b>${o.defense ? ` (захист ${dmy(o.defense)})` : ""}` +
+    `${o.executor_pay > 0 ? `\n💰 Оплата тобі: ${fmt(o.executor_pay)}` : ""}`;
+}
+const takeKb = (o: any): Kb => [[{ text: "✋ Беру", callback_data: "tk:" + o.id }]];
+async function staffJobs(chat: number, me: any, kind: "mine" | "free") {
+  const q = kind === "mine"
+    ? `executor_id=eq.${me.id}&archived=is.false&status=lt.7`
+    : `approved=is.true&executor_id=is.null&archived=is.false&status=lt.7`;
+  const r = await db(`orders?${q}&select=${JOB_COLS}&order=deadline.asc.nullslast&limit=10`);
+  const list = r.ok ? r.data : [];
+  if (!list.length) return send(chat, kind === "mine" ? "У тебе поки немає робіт." : "Вільних робіт зараз немає. Щойно менеджер затвердить нову — я напишу 🔔", undefined, { reply_markup: STAFF_MENU });
+  await send(chat, kind === "mine" ? `📋 <b>Твої роботи</b> (${list.length})` : `🆕 <b>Вільні роботи</b> (${list.length})`, undefined, { reply_markup: STAFF_MENU });
+  for (const o of list) await send(chat, (kind === "mine" ? `▶️ ${STAGES[o.status]}\n` : "") + jobCard(o), me.role === "executor" && kind === "free" ? takeKb(o) : undefined);
+}
+async function linkStaff(chat: number, code: string, from: any) {
+  const r = await db(`staff?tg_code=eq.${code}&active=eq.true&select=${STAFF_COLS}`);
+  const s = r.ok && r.data?.[0];
+  if (!s) { await send(chat, "Посилання недійсне або вже використане. Попроси нове в адмінці."); return; }
+  await db(`staff?tg_chat_id=eq.${chat}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ tg_chat_id: null }) });
+  await db(`staff?id=eq.${s.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ tg_chat_id: chat, tg_code: null }) });
+  await setState(chat, {});
+  const exec = s.role === "executor";
+  await send(chat, `👋 ${esc(s.name)}, тебе підключено до команди Чілсесії (${ROLE_NAME[s.role]}).\n\n` +
+    (exec ? "Сюди приходитимуть нові затверджені роботи — хто перший натисне «✋ Беру», той її й веде. Кнопки нижче: твої роботи і вільні." : "Сюди приходитимуть сповіщення про нові заявки та про те, хто взяв роботу."),
+    undefined, exec ? { reply_markup: STAFF_MENU } : { reply_markup: MENU });
+  for (const a of await adminChats()) if (a !== String(chat)) await send(a, `👥 ${esc(s.name)} (${ROLE_NAME[s.role]}) підключив(-ла) Telegram${from?.username ? " @" + esc(from.username) : ""}.`);
+}
+
 // ---------- Тексти ----------
 const welcome = (name: string) =>
   `Привіт, ${esc(name)}! 👋 Це <b>Чілсесія</b> — допомога з курсовими й дипломами.\n\nДопомагаємо школярам і студентам <b>самостійно</b> написати курсову, диплом чи проєкт: консультуємо, перевіряємо, редагуємо, оформлюємо й готуємо до захисту.\n\nОбери, що потрібно, у меню нижче 👇`;
@@ -333,7 +397,9 @@ async function checkPhone(chat: number, st: State, text: string) {
   }
   return send(chat, "Цифри не збігаються. Спробуй ще раз через «📍 Мій статус» або напиши консультанту.");
 }
-async function deepLink(chat: number, payload: string) {
+async function deepLink(chat: number, payload: string, from: any = {}) {
+  const sm = payload.match(/^s_([A-Za-z0-9]{8,20})$/);
+  if (sm) { await linkStaff(chat, sm[1], from); return true; }
   const m = payload.match(/^l(\d{5,8})_([A-Za-z0-9]{6,20})$/);
   if (!m) return false;
   const o = await orderByNo(m[1]);
@@ -362,12 +428,19 @@ async function onMessage(m: any) {
 
   if (text.startsWith("/start")) {
     const payload = text.split(/\s+/)[1] || "";
-    if (payload && await deepLink(chat, payload)) return;
+    if (payload && await deepLink(chat, payload, from)) return;
     await setState(chat, {});
+    const me = await staffByChat(chat);
+    if (me?.role === "executor") return send(chat, `👋 ${esc(me.name)}, ти в команді Чілсесії (виконавець). Нові роботи приходитимуть сюди.`, undefined, { reply_markup: STAFF_MENU });
     return send(chat, welcome(from.first_name || "друже"), undefined, { reply_markup: MENU });
   }
   if (text === "/myid") return send(chat, `Твій Telegram ID: <code>${chat}</code>`);
   if (text === "/cancel" || text === "/menu") { await setState(chat, {}); return send(chat, "Меню 👇", undefined, { reply_markup: MENU }); }
+  if (text === "📋 Мої роботи" || text === "🆕 Вільні роботи" || text === "/jobs") {
+    const me = await staffByChat(chat);
+    if (me) return staffJobs(chat, me, text.startsWith("🆕") ? "free" : "mine");
+    return send(chat, "Ця кнопка — для команди Чілсесії.", undefined, { reply_markup: MENU });
+  }
   if (text === "🧾 Оформити заявку" || text === "/order") { const st: State = { step: "level", d: {} }; await setState(chat, st); return ask(chat, st, from); }
   if (text === "📍 Мій статус" || text === "/status") return showStatus(chat);
   if (text === "💼 Послуги і ціни" || text === "/services") return send(chat, servicesText(), [[{ text: "🧾 Оформити заявку", callback_data: "go:order" }]]);
@@ -420,6 +493,17 @@ async function onCallback(q: any) {
   await tg("answerCallbackQuery", { callback_query_id: q.id });
   if (!chat) return;
   if (data.startsWith("fq:")) { const f = FAQ[+data.slice(3)]; return f && send(chat, `<b>${esc(f[0])}</b>\n\n${esc(f[1])}`); }
+  if (data.startsWith("tk:")) {
+    const id = data.slice(3);
+    const me = await staffByChat(chat);
+    if (!me || me.role !== "executor" || !UUID.test(id)) return send(chat, "Ця кнопка — для виконавців команди.");
+    const r = await db(`orders?id=eq.${id}&approved=is.true&executor_id=is.null&archived=is.false&select=${JOB_COLS}`, {
+      method: "PATCH", headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ executor_id: me.id, taken_at: new Date().toISOString(), taken_via: "bot" }),
+    });
+    if (r.ok && r.data?.length) return edit(chat, msgId, "✅ <b>Робота твоя!</b> Менеджер на зв'язку, якщо будуть питання.\n\n" + jobCard(r.data[0]));
+    return edit(chat, msgId, "😔 Цю роботу вже взяли або її знято. Інші вільні — кнопка «🆕 Вільні роботи».");
+  }
   if (data === "go:order") { const st: State = { step: "level", d: {} }; await setState(chat, st); return ask(chat, st, from); }
 
   const st = await getState(chat);
@@ -468,6 +552,7 @@ async function onDbEvent(ev: any) {
     await send(c.admin, `🆕 <b>Нова заявка №${esc(o.no)}</b> · ${o.source === "telegram" ? "з Telegram" : "з сайту"}\n\n👤 ${esc(o.name)} · ${esc(o.contact)}\n🎓 ${esc(o.level || "")} · ${esc(o.subject || "")}${o.topic ? "\n📌 " + esc(o.topic) : ""}\n📅 Захист: ${dmy(o.defense)}\n🔬 Дослідження: ${esc(o.research || "—")}\n✅ Унікальність: ${esc(o.uniq || "за вимогами")}\n\n• ${esc(items)}\n\n<b>${fmt(o.total)}</b>`, kb);
     return;
   }
+  if (ev.type === "UPDATE") await onTeamEvent(o, old);
   if (ev.type !== "UPDATE" || !o.tg_chat_id) return;
   const chat = o.tg_chat_id, rest = Math.max(0, (o.total || 0) - (o.paid1 || 0) - (o.paid2 || 0));
   if ((o.paid1 || 0) > 0 && !(old.paid1 > 0)) await send(chat, `💳 Передоплату ${fmt(o.paid1)} за заявкою №${esc(o.no)} отримано. Дякуємо!`);
@@ -478,6 +563,72 @@ async function onDbEvent(ev: any) {
     if (payReady() && rest > 0 && o.status === 3 && !(o.paid2 > 0)) kb = [[{ text: `💳 Друга частина ${fmt(rest)} — після погодження`, url: nbuUrl(rest, payPurpose(o.no, "друга частина")) }]];
     await send(chat, `<b>Заявка №${esc(o.no)}</b>\n${STAGE_MSG[o.status]}\n\nЕтап: <b>${STAGES[o.status]}</b> (${o.status + 1} з ${STAGES.length})`, kb);
   }
+}
+
+async function onTeamEvent(o: any, old: any) {
+  // 1) Менеджер затвердив роботу → розсилка всім виконавцям
+  if (o.approved && !old.approved && !o.executor_id && !o.archived) {
+    const chats = await executorChats(), msgs: { c: number; m: number }[] = [];
+    for (const ch of chats) {
+      const r = await send(ch, "🆕 <b>Нова робота</b>\n\n" + jobCard(o), takeKb(o));
+      if (r?.result?.message_id) msgs.push({ c: ch, m: r.result.message_id });
+    }
+    if (msgs.length) await db(`orders?id=eq.${o.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ exec_msgs: msgs }) });
+    else for (const a of await adminChats()) await send(a, `⚠️ Роботу №${esc(o.no)} затверджено, але жоден виконавець ще не підключив Telegram. Признач виконавця в адмінці.`);
+  }
+  // 2) З'явився виконавець (узяв сам або призначили)
+  if (o.executor_id && o.executor_id !== old.executor_id) {
+    const ex = await staffById(o.executor_id);
+    if (ex?.tg_chat_id && o.taken_via === "admin") await send(ex.tg_chat_id, "📌 <b>Тобі призначено роботу</b>\n\n" + jobCard(o), undefined, { reply_markup: STAFF_MENU });
+    if (o.taken_via !== "admin") for (const a of await adminChats()) await send(a, `👤 <b>${esc(ex?.name || "Виконавець")}</b> взяв(-ла) роботу №${esc(o.no)} · здати до ${dmy(o.deadline || o.defense)}`);
+    const msgs = Array.isArray(o.exec_msgs) ? o.exec_msgs : [];
+    for (const x of msgs) if (String(x.c) !== String(ex?.tg_chat_id)) await edit(x.c, x.m, `Робота №${esc(o.no)} — вже взяли 🙌`);
+    if (old.executor_id) { const prev = await staffById(old.executor_id); if (prev?.tg_chat_id) await send(prev.tg_chat_id, `ℹ️ Роботу №${esc(o.no)} передано іншому виконавцю.`); }
+  }
+  // 3) Виконавця знято
+  if (!o.executor_id && old.executor_id) {
+    const prev = await staffById(old.executor_id);
+    if (prev?.tg_chat_id) await send(prev.tg_chat_id, `ℹ️ Роботу №${esc(o.no)} з тебе знято.`);
+  }
+  // 4) Викладач повернув на правки → виконавцю
+  if (o.executor_id && o.executor_id === old.executor_id && o.status === REDO && old.status !== REDO) {
+    const ex = await staffById(o.executor_id);
+    if (ex?.tg_chat_id) await send(ex.tg_chat_id, `↺ <b>Правки від викладача</b> за роботою №${esc(o.no)}. Деталі — у менеджера.\nЗдати до: ${dmy(o.deadline || o.defense)}`);
+  }
+}
+
+// ---------- API для адмінки: доступ членів команди (лише власник) ----------
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const jres = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+async function authAdmin(path: string, init: RequestInit = {}) {
+  const c = cfg();
+  const r = await fetch(`${c.sbUrl}/auth/v1/${path}`, { ...init, headers: { apikey: c.sbKey, Authorization: `Bearer ${c.sbKey}`, "Content-Type": "application/json" } });
+  const t = await r.text(); let data: any = null; try { data = t ? JSON.parse(t) : null; } catch { /* */ }
+  return { ok: r.ok, status: r.status, data };
+}
+async function userApi(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (req.method !== "POST") return jres({ error: "method" }, 405);
+  const c = cfg();
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!token) return jres({ error: "Потрібно увійти" }, 401);
+  const who = await fetch(`${c.sbUrl}/auth/v1/user`, { headers: { apikey: c.sbKey, Authorization: `Bearer ${token}` } }).then((r) => r.ok ? r.json() : null).catch(() => null);
+  const email = String(who?.email || "").toLowerCase();
+  const own = email ? await db(`staff?email=eq.${encodeURIComponent(email)}&role=eq.owner&active=eq.true&select=id`) : null;
+  if (!own?.ok || !own.data?.length) return jres({ error: "Лише власник може керувати доступами" }, 403);
+  const body = await req.json().catch(() => ({}));
+  const s = await staffById(body.staff_id);
+  const pw = String(body.password || "");
+  if (!s || !s.email) return jres({ error: "Спершу вкажіть пошту учасника" }, 400);
+  if (pw.length < 8 || pw.length > 72) return jres({ error: "Пароль — від 8 символів" }, 400);
+  if (s.user_id) {
+    const r = await authAdmin(`admin/users/${s.user_id}`, { method: "PUT", body: JSON.stringify({ password: pw }) });
+    return r.ok ? jres({ ok: true, updated: true }) : jres({ error: r.data?.msg || r.data?.message || "Не вдалося змінити пароль" }, 400);
+  }
+  const r = await authAdmin("admin/users", { method: "POST", body: JSON.stringify({ email: s.email, password: pw, email_confirm: true }) });
+  if (!r.ok) return jres({ error: /already|exists|registered/i.test(JSON.stringify(r.data)) ? "Користувач з такою поштою вже є в Supabase — нехай входить своїм паролем" : (r.data?.msg || r.data?.message || "Не вдалося створити вхід") }, 400);
+  await db(`staff?id=eq.${s.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ user_id: r.data?.id || null }) });
+  return jres({ ok: true, created: true });
 }
 
 // ---------- Налаштування вебхука (одноразово) ----------
@@ -499,6 +650,7 @@ export async function handle(req: Request): Promise<Response> {
   const c = cfg();
   const u = new URL(req.url);
   try {
+    if (u.searchParams.get("api") === "user") return await userApi(req);
     if (req.method === "GET") {
       if (c.hookSecret && u.searchParams.get("setup") === c.hookSecret) return Response.json(await setup());
       return new Response("Чілсесія бот працює ✅");

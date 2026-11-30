@@ -45,6 +45,7 @@ alter table public.orders add column if not exists uniq text check (char_length(
 alter table public.orders add column if not exists uniq_system text check (char_length(uniq_system) <= 60);
 alter table public.orders add column if not exists ready text check (char_length(ready) <= 60);
 alter table public.orders add column if not exists program text check (char_length(program) <= 60);
+alter table public.orders add column if not exists pages int check (pages between 1 and 500);
 -- поля для Telegram-бота
 alter table public.orders add column if not exists source text not null default 'site';
 alter table public.orders add column if not exists tg_chat_id bigint;

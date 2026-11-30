@@ -462,10 +462,11 @@ function openOrder(id){
       ${o.promo?`<div><span class="mut">Промокод</span><span>${esc(o.promo)}</span></div>`:""}</div></div>
     <div class="sec"><h3>Про роботу</h3><dl class="kv">
       <dt>Джерело</dt><dd>${o.source==="telegram"?"Telegram-бот":"Сайт"}</dd><dt>Сповіщення</dt><dd>${o.tg_chat_id?'<span class="okc">🔔 Telegram підключено</span>':'<span class="mut">не підключено</span>'}</dd>
-      <dt>Рівень</dt><dd>${esc(o.level||"—")}</dd><dt>Предмет</dt><dd>${esc(o.subject||"—")}</dd><dt>Тема</dt><dd>${esc(o.topic||"—")}</dd>
+      <dt>Рівень</dt><dd>${esc(o.level||"—")}</dd><dt>Предмет</dt><dd>${esc(o.subject||"—")}</dd><dt>Тема</dt><dd>${esc(o.topic||"—")}</dd><dt>Обсяг</dt><dd>${o.pages?o.pages+" стор.":"—"}</dd>${o.ready?`<dt>Що вже є</dt><dd>${esc(o.ready)}</dd>`:""}
       <dt>Захист / здача</dt><dd>${dmy(o.defense)}</dd><dt>Унікальність</dt><dd>${esc(o.uniq||"за вимогами закладу")} · перевірка в Plag</dd><dt>Дослідження</dt><dd>${esc(o.research||"—")}</dd>
       ${o.research_base?`<dt>База</dt><dd>${esc(o.research_base)}</dd><dt>Дати дослідження</dt><dd>${dmy(o.research_from)} — ${dmy(o.research_to)}</dd>`:""}
       ${o.research_help?`<dt>Допомога з</dt><dd>${esc(o.research_help)}</dd>`:""}
+      ${o.program?`<dt>Програма</dt><dd>${esc(o.program)}</dd>`:""}
       ${o.message?`<dt>Коментар клієнта</dt><dd>${esc(o.message)}</dd>`:""}
     </dl></div>
     <div class="sec"><h3>Повідомлення клієнту</h3><div class="tpl">${tpls.map((t,i)=>`<details><summary>${t[0]}</summary><pre>${esc(t[1])}</pre><button class="btn ghost sm" type="button" data-tpl="${i}">Копіювати текст</button></details>`).join("")}</div></div>

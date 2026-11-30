@@ -496,6 +496,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
           <div><label for="subj">Предмет / спеціальність *</label><input id="subj" required placeholder="Напр., Маркетинг"></div>
           <div><label for="date">Коли захист або здача *</label><input id="date" type="date" required></div>
           <div class="full"><label for="topic">Тема</label><input id="topic" placeholder="Якщо теми ще немає — допоможемо обрати"></div>
+          <div><label for="pages">Обсяг роботи, сторінок</label><input id="pages" type="number" min="1" max="500" inputmode="numeric" placeholder="Напр.: 35 (за методичкою)"></div>
           <div class="full"><label for="uniq">Потрібна унікальність (перевірка в сервісі Plag)</label>
             <select id="uniq"><option value="">Не знаю — за вимогами закладу</option><option>від 50%</option><option>від 60%</option><option>від 70%</option><option>від 75%</option><option>від 80%</option><option>від 85%</option><option>від 90%</option></select></div>
           <p class="full small warn" style="margin-top:-4px;padding:10px 14px;border-radius:14px;background:rgba(255,181,71,.1);color:#ffcf85">Зверни увагу: відсоток унікальності може відрізнятися між різними системами перевірки і навіть в одній системі в різні дні — похибка в кілька відсотків є нормальною. Ми перевіряємо роботу лише в сервісі Plag (plag.com.ua) — на плагіат і на текст, згенерований ШІ. В інших системах, зокрема в системі твого закладу, результат може відрізнятися.</p>
@@ -830,7 +831,7 @@ function renderServices(){
 $("svcGrid").addEventListener("click",e=>{
   const b = e.target.closest(".add"); if(!b) return;
   const id = b.dataset.id;
-  if(cart[id]) delete cart[id]; else { cart[id] = DEF[byId[id].u]; toast("Додано до замовлення"); }
+  if(cart[id]) delete cart[id]; else { cart[id] = byId[id].u==="page"&&+$("pages").value ? Math.min(500,+$("pages").value) : DEF[byId[id].u]; toast("Додано до замовлення"); }
   saveCart(); renderServices();
 });
 document.querySelectorAll("#grp button").forEach(b=>b.addEventListener("click",()=>{
@@ -850,12 +851,16 @@ function renderCart(){
   days = $("date").value ? Math.round((new Date($("date").value)-today)/864e5) : null;
   let k = 1, kl = "звичайний"; if(days!==null){ if(days<3){k=1.5;kl="терміново ×1,5"} else if(days<7){k=1.2;kl="скорочений ×1,2"} }
   const refOk = /^ZL-[A-Z0-9]{4}$/.test($("ref").value.trim().toUpperCase()) && $("ref").value.trim().toUpperCase()!==myCode;
+  const rt = toolsHrs();
+  if(rt && cart.calc && cart.calc < rt) cart.calc = rt;
   let sum = 0;
   $("cart").innerHTML = ids.length ? ids.map(id=>{
     const s = byId[id], q = cart[id], line = s.p*(s.u==="fix"?1:q)*(s.u==="hr"?1:k); sum += line;
     const qty = s.u==="fix" ? `<span class="small">1 шт.</span>` : `<div class="qty"><button type="button" data-q="-" data-id="${id}" aria-label="Менше">−</button><input type="number" min="1" max="300" value="${q}" data-id="${id}" aria-label="Кількість"><button type="button" data-q="+" data-id="${id}" aria-label="Більше">+</button></div>`;
     return `<div class="line"><div class="nm">${esc(s.t)}<small>${s.p?fmt(s.p)+UNIT[s.u]:"безкоштовно"}${s.u==="page"?" · сторінок":s.u==="hr"?" · годин":""}</small></div>${qty}<span class="lp">${fmt(line)}</span><button class="rm" type="button" data-rm="${id}" aria-label="Прибрати">✕</button></div>`;
   }).join("") : `<div class="empty">Тут поки порожньо. <a href="#services">Обери послуги</a>, щоб оформити замовлення.</div>`;
+  if(rt && !cart.calc){ const line = byId.calc.p*rt; sum += line;
+    $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">Допомога з дослідженням<small>${fmt(byId.calc.p)}/год · по 1 год на кожен пункт</small></div><span class="small">${rt} год</span><span class="lp">${fmt(line)}</span></div>`); }
   if(cart.kurs||cart.dipl) $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">Доповідь і презентація до захисту<small>У подарунок до супроводу</small></div><span class="lp" style="color:var(--ok)">0 ₴</span></div>`);
   const disc = refOk ? Math.round(sum*0.1) : 0;
   total = Math.round((sum-disc)/10)*10;
@@ -871,19 +876,23 @@ $("cart").addEventListener("click",e=>{
   const q = e.target.closest("[data-q]"); if(q){ const id=q.dataset.id; cart[id]=Math.min(300,Math.max(1,cart[id]+(q.dataset.q==="+"?1:-1))); saveCart(); }
 });
 $("cart").addEventListener("change",e=>{ const i=e.target.closest("input[data-id]"); if(i){ cart[i.dataset.id]=Math.min(300,Math.max(1,parseInt(i.value)||1)); saveCart(); } });
-$("addBtn").addEventListener("click",()=>{ const id=$("addSel").value; if(id){ cart[id]=DEF[byId[id].u]; saveCart(); renderServices(); } });
+$("addBtn").addEventListener("click",()=>{ const id=$("addSel").value; if(id){ cart[id]=byId[id].u==="page"&&+$("pages").value ? Math.min(500,+$("pages").value) : DEF[byId[id].u]; saveCart(); renderServices(); } });
 ["date","ref"].forEach(id=>$(id).addEventListener("input",renderCart));
 document.querySelectorAll("#lvl button").forEach(b=>b.addEventListener("click",()=>document.querySelectorAll("#lvl button").forEach(x=>x.setAttribute("aria-pressed",x===b))));
 $("file").addEventListener("change",e=>{ const n=e.target.files.length; $("fileTxt").textContent = n ? "📎 Обрано файлів: "+n+" — надішли їх консультанту в Telegram" : "📎 Методичка, план або твої чернетки (необов'язково)"; });
 
 /* ---------- Дослідження ---------- */
 const rsVal = () => document.querySelector('#rs input:checked').value;
+function toolsHrs(){ const r=document.querySelector('#rs input:checked'); return r&&r.value==="help" ? document.querySelectorAll("#tools input:checked").length : 0; }
+$("tools").addEventListener("change",renderCart);
+$("pages").addEventListener("input",()=>{ const n=Math.min(500,parseInt($("pages").value,10)||0); if(!n) return;
+  Object.keys(cart).forEach(id=>{ if(byId[id].u==="page") cart[id]=n; }); saveCart(); });
 function syncRs(){
   const v = rsVal(), on = v!=="none";
   $("rsBox").hidden = !on; $("toolsBox").hidden = v!=="help";
   ["rsBase","rsFrom","rsTo"].forEach(id=>$(id).required = on);
 }
-$("rs").addEventListener("change",syncRs);
+$("rs").addEventListener("change",()=>{ syncRs(); renderCart(); });
 $("rsFrom").addEventListener("change",()=>{ $("rsTo").min = $("rsFrom").value; });
 
 /* ---------- QR за Правилами НБУ (версія 002, Win1251, Base64URL) ---------- */
@@ -940,6 +949,7 @@ $("f").addEventListener("submit", async e=>{
   $("err").textContent = "";
   let no = newNo();
   const items = Object.keys(cart).map(id=>({t:byId[id].t,q:cart[id],u:byId[id].u,p:byId[id].p}));
+  const rt = toolsHrs(); if(rt && !cart.calc) items.push({t:byId.calc.t+" (дослідження)",q:rt,u:"hr",p:byId.calc.p});
   const data = { type:"order", no, level:document.querySelector("#lvl [aria-pressed=true]").dataset.v, subject:$("subj").value.trim(), topic:$("topic").value.trim(),
     defense:$("date").value, name:$("name").value.trim(), contact:$("contact").value.trim(), message:$("msg").value.trim(), promo:$("ref").value.trim().toUpperCase(),
     items:items.map(i=>i.t+(i.u==="fix"?"":" × "+i.q)).join("; "), total,
@@ -951,7 +961,7 @@ $("f").addEventListener("submit", async e=>{
   const code = newCode();
   const rv = rsVal(), row = { level:data.level, subject:data.subject, topic:data.topic, defense:data.defense||null, name:data.name, contact:data.contact,
     message:data.message, promo:data.promo, items, total, research:data.research, research_base:data.researchBase||null,
-    research_from: rv!=="none"?$("rsFrom").value:null, research_to: rv!=="none"?$("rsTo").value:null, research_help:data.researchHelp||null, uniq:data.uniq||null, uniq_system:"Plag", ready:data.ready, program:data.program, link_code: code };
+    research_from: rv!=="none"?$("rsFrom").value:null, research_to: rv!=="none"?$("rsTo").value:null, research_help:data.researchHelp||null, uniq:data.uniq||null, uniq_system:"Plag", ready:data.ready, program:data.program, pages: parseInt($("pages").value,10)||null, link_code: code };
   const sentNo = await send(data, row);
   $("send").disabled = false; $("send").textContent = "Надіслати заявку";
   if(sentNo) no = sentNo;

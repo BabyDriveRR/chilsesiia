@@ -45,6 +45,8 @@ const STAGES = [
 const REDO = 6;
 const UNIQ = ["від 50%", "від 60%", "від 70%", "від 80%", "від 90%"];
 const TOOLS = ["Підбір методик і тестів", "Складання анкети", "Онлайн-опитування (Google Forms)", "Статистична обробка (Statistica 8, jamovi, JASP)", "Таблиці й діаграми"];
+const PAGES = [10, 20, 30, 40, 60, 80];
+const PROGS = ["Statistica", "jamovi", "JASP", "SPSS", "Excel", "На вибір виконавця"];
 const RESEARCH: Record<string, string> = { none: "немає", self: "проводить сам, без допомоги", help: "проводить сам, потрібна допомога з інструментами" };
 
 // ---------- Утиліти ----------
@@ -164,12 +166,19 @@ function calc(d: Record<string, any>) {
   const items: Record<string, number> = d.items || {};
   const days = d.defense ? daysTo(d.defense) : 99;
   const k = days < 3 ? 1.5 : days < 7 ? 1.2 : 1;
+  const q0: Record<string, number> = { ...items };
+  // Обсяг роботи → кількість сторінок для посторінкових послуг
+  const pages = +d.pages || 0;
+  for (const id of Object.keys(q0)) if (byId[id].u === "page" && pages) q0[id] = pages;
+  // Допомога з інструментами дослідження → години практичної частини (по 1 год на кожен пункт)
+  const tools = d.research === "help" ? (d.rhelp || []).length : 0;
+  if (tools) q0.calc = Math.max(q0.calc || 0, tools);
   let sum = 0;
-  const lines = Object.keys(items).map((id) => {
-    const s = byId[id], q = items[id];
+  const lines = Object.keys(q0).map((id) => {
+    const s = byId[id], q = q0[id];
     const line = s.p * (s.u === "fix" ? 1 : q) * (s.u === "hr" ? 1 : k);
     sum += line;
-    return { t: s.t, q, u: s.u, p: s.p, line };
+    return { t: id === "calc" && tools ? s.t + " (дослідження)" : s.t, q, u: s.u, p: s.p, line };
   });
   return { lines, total: Math.round(sum / 10) * 10, k };
 }
@@ -199,8 +208,12 @@ async function ask(chat: number, st: State, from: any) {
     }
     case "subject": return send(chat, "Крок 3. Предмет або спеціальність? Напиши текстом.\n<i>Напр.: Маркетинг</i>");
     case "topic": return send(chat, "Крок 4. Тема роботи? Якщо теми ще немає — допоможемо обрати.", [[{ text: "Пропустити ➡️", callback_data: "skip" }]]);
-    case "defense": return send(chat, "Крок 5. Коли захист або здача? Напиши дату у форматі <b>ДД.ММ.РРРР</b>.\n<i>Напр.: 15.12.2026</i>");
-    case "research": return send(chat, "Крок 6. Чи є в роботі дослідження (опитування, експеримент, аналіз на базі організації)?", [
+    case "pages": return send(chat, "Крок 5. Скільки сторінок має бути робота (за методичкою)? Обери або напиши числом.", [
+      PAGES.slice(0, 4).map((n) => ({ text: String(n), callback_data: "pg:" + n })),
+      [...PAGES.slice(4).map((n) => ({ text: String(n), callback_data: "pg:" + n })), { text: "Не знаю", callback_data: "pg:0" }],
+    ]);
+    case "defense": return send(chat, "Крок 6. Коли захист або здача? Напиши дату у форматі <b>ДД.ММ.РРРР</b>.\n<i>Напр.: 15.12.2026</i>");
+    case "research": return send(chat, "Крок 7. Чи є в роботі дослідження (опитування, експеримент, аналіз на базі організації)?", [
       [{ text: "Немає", callback_data: "rs:none" }],
       [{ text: "Є, проводжу сам(а)", callback_data: "rs:self" }],
       [{ text: "Є, потрібна допомога з інструментами", callback_data: "rs:help" }],
@@ -212,35 +225,40 @@ async function ask(chat: number, st: State, from: any) {
       const r = await send(chat, "З чим допомогти? Обери, потім «Готово».\n<i>Пояснимо й покажемо на твоїх даних — збір даних і висновки залишаються за тобою.</i>", toolsKb(d));
       st.msg = r?.result?.message_id; return;
     }
-    case "uniq": return send(chat, "Крок 7. Яка потрібна унікальність? Перевіряємо в сервісі Plag (plag.com.ua).\n<i>В інших системах, зокрема у твоєму закладі, результат може відрізнятися на кілька відсотків — це нормально.</i>", [
+    case "prog": return send(chat, "У якій програмі потрібні розрахунки?", [
+      PROGS.slice(0, 3).map((p, i) => ({ text: p, callback_data: "pr:" + i })),
+      PROGS.slice(3, 5).map((p, i) => ({ text: p, callback_data: "pr:" + (i + 3) })),
+      [{ text: PROGS[5], callback_data: "pr:5" }],
+    ]);
+    case "uniq": return send(chat, "Крок 8. Яка потрібна унікальність? Перевіряємо в сервісі Plag (plag.com.ua).\n<i>В інших системах, зокрема у твоєму закладі, результат може відрізнятися на кілька відсотків — це нормально.</i>", [
       UNIQ.slice(0, 3).map((u) => ({ text: u, callback_data: "uq:" + u })), [...UNIQ.slice(3).map((u) => ({ text: u, callback_data: "uq:" + u })), { text: "Не знаю", callback_data: "uq:-" }],
     ]);
-    case "name": return send(chat, "Крок 8. Як до тебе звертатися?", from?.first_name ? [[{ text: `Мене звати ${from.first_name}`, callback_data: "nm:ok" }]] : undefined);
+    case "name": return send(chat, "Крок 9. Як до тебе звертатися?", from?.first_name ? [[{ text: `Мене звати ${from.first_name}`, callback_data: "nm:ok" }]] : undefined);
     case "contact":
-      if (from?.username) return send(chat, `Крок 9. Консультант напише тобі сюди в Telegram (@${esc(from.username)}). Підходить?`, [[{ text: "✅ Так", callback_data: "ct:tg" }], [{ text: "Вкажу телефон", callback_data: "ct:phone" }]]);
-      return send(chat, "Крок 9. Поділись номером телефону кнопкою нижче або напиши його текстом.", undefined, {
+      if (from?.username) return send(chat, `Крок 10. Консультант напише тобі сюди в Telegram (@${esc(from.username)}). Підходить?`, [[{ text: "✅ Так", callback_data: "ct:tg" }], [{ text: "Вкажу телефон", callback_data: "ct:phone" }]]);
+      return send(chat, "Крок 10. Поділись номером телефону кнопкою нижче або напиши його текстом.", undefined, {
         reply_markup: { keyboard: [[{ text: "📱 Поділитися номером", request_contact: true }]], resize_keyboard: true, one_time_keyboard: true },
       });
     case "consent": {
       const site = cfg().site;
-      return send(chat, `Крок 10. Останнє: ознайомся з <a href="${site || "https://t.me"}">публічним договором і політикою конфіденційності</a> на сайті.`, [[{ text: "✅ Приймаю умови (якщо мені немає 18 — маю згоду батьків)", callback_data: "ok:agree" }]]);
+      return send(chat, `Крок 11. Останнє: ознайомся з <a href="${site || "https://t.me"}">публічним договором і політикою конфіденційності</a> на сайті.`, [[{ text: "✅ Приймаю умови (якщо мені немає 18 — маю згоду батьків)", callback_data: "ok:agree" }]]);
     }
     case "confirm": {
       const c = calc(d);
-      const t = `<b>Перевір заявку</b>\n\n👤 ${esc(d.name)} · ${esc(d.contact)}\n🎓 ${esc(d.level)} · ${esc(d.subject)}${d.topic ? "\n📌 " + esc(d.topic) : ""}\n📅 Захист: ${dmy(d.defense)}\n🔬 Дослідження: ${esc(RESEARCH[d.research])}${d.rbase ? `\n   ${esc(d.rbase)}, ${dmy(d.rfrom)}–${dmy(d.rto)}` : ""}\n✅ Унікальність: ${esc(d.uniq || "за вимогами закладу")} (Plag)\n\n` +
+      const t = `<b>Перевір заявку</b>\n\n👤 ${esc(d.name)} · ${esc(d.contact)}\n🎓 ${esc(d.level)} · ${esc(d.subject)}${d.topic ? "\n📌 " + esc(d.topic) : ""}\n📄 Обсяг: ${d.pages ? d.pages + " стор." : "уточнимо"}\n📅 Захист: ${dmy(d.defense)}\n🔬 Дослідження: ${esc(RESEARCH[d.research])}${d.rbase ? `\n   ${esc(d.rbase)}, ${dmy(d.rfrom)}–${dmy(d.rto)}` : ""}${d.program ? `\n🧮 Програма: ${esc(d.program)}` : ""}\n✅ Унікальність: ${esc(d.uniq || "за вимогами закладу")} (Plag)\n\n` +
         c.lines.map((l) => `• ${esc(l.t)}${l.u === "page" ? ` × ${l.q} стор.` : l.u === "hr" ? ` × ${l.q} год` : ""} — ${fmt(l.line)}`).join("\n") +
         ((d.items?.kurs || d.items?.dipl) ? "\n• Доповідь і презентація — 0 ₴ 🎁" : "") +
         (c.k > 1 ? `\n⏱ Терміновість ×${String(c.k).replace(".", ",")}` : "") +
-        `\n\n<b>Орієнтовно: ${fmt(c.total)}</b>\nКількість сторінок і годин консультант уточнить.`;
+        `\n\n<b>Орієнтовно: ${fmt(c.total)}</b>\nОстаточну суму консультант підтвердить після перегляду методички.`;
       return send(chat, t, [[{ text: "📨 Надіслати заявку", callback_data: "ok:send" }], [{ text: "Скасувати", callback_data: "ok:cancel" }]]);
     }
   }
 }
 
 const NEXT: Record<string, (d: Record<string, any>) => string> = {
-  level: () => "services", services: () => "subject", subject: () => "topic", topic: () => "defense", defense: () => "research",
+  level: () => "services", services: () => "subject", subject: () => "topic", topic: () => "pages", pages: () => "defense", defense: () => "research",
   research: (d) => d.research === "none" ? "uniq" : "rbase", rbase: () => "rfrom", rfrom: () => "rto",
-  rto: (d) => d.research === "help" ? "rhelp" : "uniq", rhelp: () => "uniq", uniq: () => "name", name: () => "contact",
+  rto: (d) => d.research === "help" ? "rhelp" : "uniq", rhelp: (d) => (d.rhelp || []).includes(3) ? "prog" : "uniq", prog: () => "uniq", uniq: () => "name", name: () => "contact",
   contact: () => "consent", consent: () => "confirm",
 };
 async function advance(chat: number, st: State, from: any) {
@@ -258,6 +276,7 @@ async function submit(chat: number, st: State) {
     research: RESEARCH[d.research], research_base: d.rbase || null, research_from: d.rfrom || null, research_to: d.rto || null,
     research_help: d.research === "help" ? (d.rhelp || []).map((i: number) => TOOLS[i]).join("; ") || null : null,
     uniq: d.uniq || null, uniq_system: "Plag", source: "telegram", tg_chat_id: chat,
+    pages: +d.pages || null, program: d.program || null,
   };
   let no = "";
   for (let i = 0; i < 3 && !no; i++) {
@@ -361,6 +380,11 @@ async function onMessage(m: any) {
   if (s === "link_phone") return checkPhone(chat, st, text);
   if (s === "subject" && text) { d.subject = text.slice(0, 200); return advance(chat, st, from); }
   if (s === "topic" && text) { d.topic = text.slice(0, 400); return advance(chat, st, from); }
+  if (s === "pages" && text) {
+    const n = parseInt(digits(text), 10);
+    if (!n || n > 500) return send(chat, "Напиши кількість сторінок числом, напр. 35, або обери кнопку вище.");
+    d.pages = n; return advance(chat, st, from);
+  }
   if (s === "rbase" && text) { d.rbase = text.slice(0, 400); return advance(chat, st, from); }
   if (s === "name" && text) { d.name = text.slice(0, 100); return advance(chat, st, from); }
   if (s === "contact" && text) {
@@ -409,7 +433,7 @@ async function onCallback(q: any) {
     return tg("editMessageReplyMarkup", { chat_id: chat, message_id: msgId, reply_markup: { inline_keyboard: svcKb(d) } });
   }
   if (data === "skip" && st.step === "topic") { d.topic = ""; await edit(chat, msgId, "Крок 4. Тема — <i>оберемо разом</i>"); return advance(chat, st, from); }
-  if (k === "rs" && st.step === "research" && RESEARCH[v]) { d.research = v; await edit(chat, msgId, `Крок 6. Дослідження — <b>${esc(RESEARCH[v])}</b>`); return advance(chat, st, from); }
+  if (k === "rs" && st.step === "research" && RESEARCH[v]) { d.research = v; await edit(chat, msgId, `Крок 7. Дослідження — <b>${esc(RESEARCH[v])}</b>`); return advance(chat, st, from); }
   if (k === "rh" && st.step === "rhelp") {
     d.rhelp = d.rhelp || [];
     if (v === "done") { await edit(chat, msgId, "Допомога з: <b>" + (d.rhelp.map((i: number) => esc(TOOLS[i])).join(", ") || "уточнимо") + "</b>"); return advance(chat, st, from); }
@@ -417,13 +441,15 @@ async function onCallback(q: any) {
     await setState(chat, st);
     return tg("editMessageReplyMarkup", { chat_id: chat, message_id: msgId, reply_markup: { inline_keyboard: toolsKb(d) } });
   }
-  if (k === "uq" && st.step === "uniq") { d.uniq = v === "-" ? "" : v; await edit(chat, msgId, `Крок 7. Унікальність — <b>${esc(d.uniq || "за вимогами закладу")}</b>`); return advance(chat, st, from); }
-  if (data === "nm:ok" && st.step === "name") { d.name = from.first_name || "Клієнт"; await edit(chat, msgId, `Крок 8. Ім'я — <b>${esc(d.name)}</b>`); return advance(chat, st, from); }
+  if (k === "pg" && st.step === "pages") { d.pages = +v || 0; await edit(chat, msgId, `Крок 5. Обсяг — <b>${d.pages ? d.pages + " стор." : "уточнимо"}</b>`); return advance(chat, st, from); }
+  if (k === "pr" && st.step === "prog" && PROGS[+v]) { d.program = PROGS[+v]; await edit(chat, msgId, `Програма — <b>${esc(d.program)}</b>`); return advance(chat, st, from); }
+  if (k === "uq" && st.step === "uniq") { d.uniq = v === "-" ? "" : v; await edit(chat, msgId, `Крок 8. Унікальність — <b>${esc(d.uniq || "за вимогами закладу")}</b>`); return advance(chat, st, from); }
+  if (data === "nm:ok" && st.step === "name") { d.name = from.first_name || "Клієнт"; await edit(chat, msgId, `Крок 9. Ім'я — <b>${esc(d.name)}</b>`); return advance(chat, st, from); }
   if (k === "ct" && st.step === "contact") {
-    if (v === "tg" && from.username) { d.contact = "@" + from.username; await edit(chat, msgId, `Крок 9. Контакт — <b>@${esc(from.username)}</b>`); return advance(chat, st, from); }
+    if (v === "tg" && from.username) { d.contact = "@" + from.username; await edit(chat, msgId, `Крок 10. Контакт — <b>@${esc(from.username)}</b>`); return advance(chat, st, from); }
     return send(chat, "Поділись номером кнопкою нижче або напиши його текстом.", undefined, { reply_markup: { keyboard: [[{ text: "📱 Поділитися номером", request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } });
   }
-  if (data === "ok:agree" && st.step === "consent") { d.agreed = new Date().toISOString(); await edit(chat, msgId, "Крок 10. Умови договору — <b>прийнято ✅</b>"); return advance(chat, st, from); }
+  if (data === "ok:agree" && st.step === "consent") { d.agreed = new Date().toISOString(); await edit(chat, msgId, "Крок 11. Умови договору — <b>прийнято ✅</b>"); return advance(chat, st, from); }
   if (data === "ok:send" && st.step === "confirm") { await edit(chat, msgId, "⏳ Надсилаю заявку…"); return submit(chat, st); }
   if (data === "ok:cancel") { await setState(chat, {}); await edit(chat, msgId, "Заявку скасовано."); return send(chat, "Меню 👇", undefined, { reply_markup: MENU }); }
 }

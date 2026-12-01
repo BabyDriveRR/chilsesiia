@@ -437,8 +437,8 @@ const qrSvg = url => { try{ const q=qrcode(0,"L"); q.addData(url); q.make(); ret
 /* ---------- Сховище: Supabase або демо ---------- */
 const LIVE = !!(SUPABASE.url && SUPABASE.anonKey);
 let sb = null, orders = [];
-let ME = { id: "demo-owner", name: "Власник", role: "owner", email: "" }, STAFF = [], SPLIT = { marketing: 15, executor: 50 }, JOBS = [];
-const ROLE_NAME = { owner: "Власник", manager: "Менеджер", executor: "Виконавець" };
+let ME = { id: "demo-owner", name: "Владислава", role: "owner", email: "" }, STAFF = [], SPLIT = { marketing: 15, executor: 50 }, JOBS = [];
+const ROLE_NAME = { owner: "Адмін", manager: "Менеджер", executor: "Виконавець" };
 const isOwner = () => ME.role === "owner", isAdmin = () => ME.role === "owner" || ME.role === "manager";
 const rnd = (n, A="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789") => { const r=new Uint32Array(n); crypto.getRandomValues(r); return Array.from(r,x=>A[x%A.length]).join(""); };
 // внутрішній дедлайн: за тиждень до захисту, але не раніше завтра
@@ -499,7 +499,7 @@ const DB = {
     if(error){ toast("Не збережено: "+error.message); return false; } return true;
   },
   async loadTeam(){
-    if(!LIVE){ STAFF = ls.get("staff",null) || [{id:"demo-owner",name:"Власник",role:"owner",email:"",active:true,tg_chat_id:1},{id:"demo-e1",name:"Оля",role:"executor",email:"olya@example.com",active:true,tg_chat_id:null,tg_code:null},{id:"demo-e2",name:"Петро",role:"executor",email:"",active:true,tg_chat_id:2}]; ls.set("staff",STAFF); SPLIT = ls.get("split",SPLIT); ME = ls.get("demoRole","owner")==="owner" ? STAFF[0] : STAFF[1]; return true; }
+    if(!LIVE){ STAFF = ls.get("staff",null) || [{id:"demo-owner",name:"Владислава",role:"owner",email:"",active:true,tg_chat_id:1},{id:"demo-e1",name:"Оля",role:"executor",email:"olya@example.com",active:true,tg_chat_id:null,tg_code:null},{id:"demo-e2",name:"Петро",role:"executor",email:"",active:true,tg_chat_id:2}]; ls.set("staff",STAFF); SPLIT = ls.get("split",SPLIT); ME = ls.get("demoRole","owner")==="owner" ? STAFF[0] : STAFF[1]; return true; }
     const { data: u } = await sb.auth.getUser(); const email = (u.user?.email||"").toLowerCase();
     const { data: me } = await sb.from("staff").select("*").eq("email", email).eq("active", true).maybeSingle();
     if(!me) return false;
@@ -812,7 +812,7 @@ function renderProfile(){
   if($("myName") && document.activeElement!==$("myName")) $("myName").value = ME.name;
   $("meInfo").innerHTML = `<dt>Ім'я</dt><dd>${esc(ME.name)}</dd><dt>Роль</dt><dd>${ROLE_NAME[ME.role]}</dd><dt>Пошта</dt><dd>${esc(ME.email||"—")}</dd><dt>Telegram</dt><dd>${ME.tg_chat_id?'<span class="okc">підключено</span>':link?`<a href="${esc(link)}" target="_blank" rel="noopener">Підключити</a>`:"не підключено — попроси посилання у власника"}</dd>`;
 }
-$("myNameSave").onclick = async ()=>{ const n=$("myName").value.trim(); if(!n) return; if(await DB.staffSave({id:ME.id,name:n})){ ME.name=n; const m=STAFF.find(x=>x.id===ME.id); if(m) m.name=n; $("whoName").firstChild.textContent=n; toast("Збережено"); refreshAll(); } };
+$("myNameSave").onclick = async ()=>{ const n=$("myName").value.trim(); if(!n) return; if(await DB.staffSave({id:ME.id,name:n})){ ME.name=n; const m=STAFF.find(x=>x.id===ME.id); if(m) m.name=n; $("whoName").firstElementChild.textContent=n; toast("Збережено"); refreshAll(); } };
 function setTheme(t){ if(t==="red") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme=t; try{localStorage.setItem("chs_theme",t)}catch(e){} document.querySelectorAll("#thm button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===t)); }
 document.querySelectorAll("#thm button").forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
 setTheme(document.documentElement.dataset.theme||"red");
@@ -946,7 +946,7 @@ $("connState").innerHTML = LIVE ? `<span class="okc">● Підключено:</
 async function showApp(){
   if(!(await DB.loadTeam())){ $("login").hidden=false; $("app").hidden=true; $("lErr").textContent="Цій пошті ще не надано доступ. Попроси власника додати тебе в «Команду»."; await sb.auth.signOut(); return; }
   $("login").hidden = true; $("app").hidden = false; $("tabs").hidden = false; $("demoBar").hidden = LIVE;
-  $("whoName").innerHTML = esc(ME.name) + `<div class="small mut" style="font-weight:500">${ROLE_NAME[ME.role]}${LIVE?"":" · демо"}</div>`;
+  $("whoName").innerHTML = `<span>${esc(ME.name)}</span> <span class="mut" style="font-weight:600">(${ROLE_NAME[ME.role]})</span>` + (LIVE?"":`<div class="small mut" style="font-weight:500">демо</div>`);
   $("logout").hidden = !LIVE;
   applyRole();
   if(ME.role==="executor") await DB.loadJobs(); else { await DB.load(); quarterOptions(); }

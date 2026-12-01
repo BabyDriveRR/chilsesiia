@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Чілсесія — стікери</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Unbounded:wght@700;800&display=swap">
+<style>
+/* VOICE: весела, як стікерпак у месенджері
+   IDEA: аркуш вирізаних стікерів — береш і клеїш
+   PICTURE: сама сітка стікерів на «прозорій» шахівниці
+   COLOUR and TYPE: графіт + лайм бренду; Unbounded для заголовків, Manrope для тексту
+   LAYOUT: заголовок, перемикач фону, дві групи стікерів, коротка інструкція */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6ef,#0b0b0c);--ink:light-dark(#141414,#f4f4f5);--mut:light-dark(#55575c,#a3a3ab);--card:light-dark(#ffffff,#18181b);--line:light-dark(#e2e4dc,#2a2a2e);--acc:#a6e22e;--onacc:#141414}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:800 clamp(32px,5vw,52px)/1.05 Unbounded,system-ui,sans-serif;margin:0 0 12px;text-wrap:balance}
+h2{font:800 24px/1.15 Unbounded,system-ui,sans-serif;margin:36px 0 14px}
+p{margin:0 0 14px;max-width:68ch}
+.lead{color:var(--mut);font-size:17px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0 8px}
+button,.btn{font:700 15px/1 Manrope,system-ui,sans-serif;border-radius:999px;border:0;cursor:pointer;min-height:44px;padding:0 18px;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+button:focus-visible,.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);color:var(--onacc)}
+.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
+.seg button{min-height:36px;padding:0 14px;background:transparent;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.pv{aspect-ratio:1;border-radius:14px;display:flex;align-items:center;justify-content:center;padding:12px}
+.pv img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .2s}
+.st:hover .pv img{transform:rotate(-3deg) scale(1.04)}
+@media(prefers-reduced-motion:reduce){.pv img{transition:none}.st:hover .pv img{transform:none}}
+.bg-check .pv{background:repeating-conic-gradient(light-dark(#e9eae5,#26262a) 0 25%,light-dark(#fff,#1c1c20) 0 50%) 0 0/22px 22px}
+.bg-dark .pv{background:#141416}.bg-light .pv{background:#fff}.bg-lime .pv{background:#a6e22e}.bg-violet .pv{background:#8a6cff}.bg-red .pv{background:#ff5c5c}
+.bar .seg{flex-wrap:wrap}
+.nm{font-weight:800;font-size:14px;line-height:1.25}
+.acts{display:flex;gap:6px}.acts button{flex:1;min-height:40px;padding:0 8px;font-size:13px;justify-content:center}
+.tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:10px}
+.tip{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
+.tip b{display:block;font:800 16px/1.3 Unbounded,system-ui,sans-serif;margin-bottom:6px}
+.tip p{margin:0;color:var(--mut);font-size:15px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+.small{font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<main class="band bg-check" id="root">
+  <h1>Стікери Чілсесії</h1>
+  <p class="lead">Вирізані наліпки з капібарою, написи, репліки, значки, стрілки й номери — в усіх кольорах бренду: лаймовому, фіолетовому, червоному й темному — з прозорим фоном і білою обвідкою. Клади на сторіс, відео в CapCut чи пости в Canva.</p>
+  <div class="bar">
+    <button class="pri" id="all" type="button">Завантажити всі (ZIP)</button>
+    <div class="seg" role="group" aria-label="Фон для перегляду">
+      <button type="button" data-bg="check" aria-pressed="true">Прозорий</button>
+      <button type="button" data-bg="dark" aria-pressed="false">Темний</button>
+      <button type="button" data-bg="light" aria-pressed="false">Світлий</button>
+      <button type="button" data-bg="lime" aria-pressed="false">Лайм</button>
+      <button type="button" data-bg="violet" aria-pressed="false">Фіолетовий</button>
+      <button type="button" data-bg="red" aria-pressed="false">Червоний</button>
+    </div>
+  </div>
+  <div class="bar"><span class="small" style="font-weight:700">Колір наліпок:</span>
+    <div class="seg" role="group" aria-label="Колір наліпок">
+      <button type="button" data-th="lime" aria-pressed="true">Лайм</button>
+      <button type="button" data-th="violet" aria-pressed="false">Фіолетовий</button>
+      <button type="button" data-th="red" aria-pressed="false">Червоний</button>
+      <button type="button" data-th="dark" aria-pressed="false">Темний</button>
+    </div>
+  </div>
+
+  <div id="secs"></div>
+
+  <h2>Як використовувати</h2>
+  <div class="tips">
+    <div class="tip"><b>Instagram сторіс</b><p>На iPhone: «Копіювати» → відкрий сторіс → утримуй на екрані → «Вставити». Стікер з'явиться поверх фото, його можна рухати й збільшувати. На Android — збережи PNG і додай через стікер «Фото».</p></div>
+    <div class="tip"><b>CapCut / відео</b><p>Збережи PNG → «Накладення» → «Додати накладення» → обери стікер. Прозорий фон збережеться.</p></div>
+    <div class="tip"><b>Canva</b><p>Перетягни PNG у «Завантаження» і клади на будь-який макет. Біла обвідка робить стікер помітним і на фото, і на кольоровому фоні.</p></div>
+    <div class="tip"><b>Telegram-стікерпак</b><p>Надішли файли боту @Stickers: /newpack → назва → по одному PNG з емодзі. Розмір підганяє сам бот.</p></div>
+  </div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+const SEC = [{"t": "Капібара", "th": false, "it": [["capy-wave.png", "Привіт"], ["capy-thumbs.png", "Клас"], ["capy-laptop.png", "За ноутбуком"], ["capy-coffee.png", "Кава"], ["capy-check.png", "Готово"], ["capy-stats.png", "Статистика"], ["capy-diploma.png", "Диплом"], ["capy-confetti.png", "Святкуємо"], ["capy-deadline.png", "Дедлайн"], ["capy-sleep.png", "Сплю на книжках"], ["capy-heart.png", "Любов"], ["capy-hottub.png", "Чіл у ванні"]]}, {"t": "Капібара з реплікою", "th": false, "it": [["combo-wave.png", "Привіт!"], ["combo-confetti.png", "Ура!"], ["combo-deadline.png", "Ой!"], ["combo-thumbs.png", "Клас!"], ["combo-sleep.png", "Ще 5 хв…"], ["combo-laptop.png", "Пишу!"]]}, {"t": "Написи", "th": true, "it": [["txt-sesiia-na-chili-@.png", "Сесія на чілі"], ["txt-dedlain-@.png", "Дедлайн?"], ["txt-kursova-zdana-@.png", "Курсова здана!"], ["txt-zakhyst-zavtra-@.png", "Захист завтра"], ["txt-pravky-lehko-@.png", "Правки? Легко"], ["txt-statystyka-@.png", "Статистика без паніки"], ["txt-chil-rezhym-@.png", "Чіл-режим"], ["txt-my-poruch-@.png", "Ми поруч"], ["txt-dstu-@.png", "Оформлення за ДСТУ"], ["txt-1-hrn-@.png", "За 1 ₴"], ["txt-minus-50-@.png", "−50%"], ["txt-chilsesiia-@.png", "@chilsesiia"], ["txt-bot-@.png", "Заявка в боті"], ["txt-pyshy-@.png", "Пиши нам"], ["txt-de-dzherela-@.png", "Де мої джерела?"], ["txt-shche-5-khv-@.png", "Ще 5 хвилин"], ["txt-zalik-@.png", "Залік!"], ["txt-sesiia-zakryta-@.png", "Сесія закрита"], ["txt-ne-panikui-@.png", "Не панікуй"], ["txt-metodychka-@.png", "А методичка?"], ["txt-vysnovky-@.png", "Висновки готові"], ["txt-ty-zmozhesh-@.png", "Ти зможеш"], ["txt-lifehack-@.png", "Лайфхак"], ["txt-zberezhy-@.png", "Збережи"], ["txt-svaip-@.png", "Гортай →"], ["txt-pytannia-dnia-@.png", "Питання дня"], ["txt-hid-@.png", "Гайд"], ["txt-kava-kursova-@.png", "Кава + курсова"], ["txt-vzhe-ne-strashno-@.png", "Вже не страшно"], ["txt-novyi-post-@.png", "Новий пост"]]}, {"t": "Репліки", "th": true, "it": [["bub-ura-@.png", "Ура!"], ["bub-oho-@.png", "Ого!"], ["bub-hmm-@.png", "Хм…"], ["bub-pryvit-@.png", "Привіт!"], ["bub-ok-@.png", "Ок!"], ["bub-ups-@.png", "Упс"]]}, {"t": "Значки", "th": true, "it": [["burst-nove-@.png", "Нове!"], ["burst-aktsiia-@.png", "Акція"], ["burst-khit-@.png", "Хіт"], ["burst-top-@.png", "Топ"], ["ico-sparkle-@.png", "Блиск"], ["ico-heart-@.png", "Серце"], ["ico-check-@.png", "Галочка"], ["ico-cross-@.png", "Хрестик"], ["ico-clock-@.png", "Годинник"], ["ico-percent-@.png", "Відсоток"]]}, {"t": "Стрілки й номери", "th": true, "it": [["arr-straight-@.png", "Стрілка"], ["arr-curve-@.png", "Дуга"], ["arr-wave-@.png", "Хвиля"], ["num-1-@.png", "Номер 1"], ["num-2-@.png", "Номер 2"], ["num-3-@.png", "Номер 3"], ["num-4-@.png", "Номер 4"], ["num-5-@.png", "Номер 5"]]}, {"t": "Логотип", "th": false, "it": [["logo-chilsesiia.png", "Логотип"]]}];
+const THEMES = ['lime','violet','red','dark'];
+let theme = 'lime';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fileOf = (f, th) => f.replace('@', th);
+const card = (f, n) => `<div class="st"><div class="pv"><img src="s/${esc(f)}" alt="Наліпка: ${esc(n)}" loading="lazy"></div><div class="nm">${esc(n)}</div><div class="acts"><button class="sec" type="button" data-dl="${esc(f)}">Зберегти</button><button class="sec" type="button" data-cp="${esc(f)}">Копіювати</button></div></div>`;
+const render = () => { document.getElementById('secs').innerHTML = SEC.map(sc => `<h2>${esc(sc.t)} <span class="small">${sc.it.length}</span></h2><div class="grid">${sc.it.map(([f,n]) => card(fileOf(f, theme), n)).join('')}</div>`).join(''); };
+render();
+document.querySelectorAll('[data-th]').forEach(b => b.addEventListener('click', () => { theme = b.dataset.th; render();
+  document.querySelectorAll('[data-th]').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); }));
+const allFiles = () => [...new Set(SEC.flatMap(sc => sc.it.flatMap(([f]) => sc.th ? THEMES.map(t => fileOf(f, t)) : [f])))];
+const root = document.getElementById('root'), toastEl = document.getElementById('toast');
+let tt; const toast = m => { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tt); tt = setTimeout(()=>toastEl.classList.remove('on'), 2200); };
+document.querySelectorAll('[data-bg]').forEach(b => b.addEventListener('click', () => {
+  root.className = 'band bg-' + b.dataset.bg;
+  document.querySelectorAll('[data-bg]').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+}));
+const blobOf = async f => { const r = await fetch(f); if (!r.ok) throw new Error('fetch'); return await r.blob(); };
+const saveBlob = (blob, filename) => { const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); };
+const save = async (path, filename) => { try { saveBlob(await blobOf(path), filename); toast('Збережено: ' + filename); } catch(_) { toast('Не вдалося зберегти'); } };
+document.addEventListener('click', async e => {
+  const d = e.target.closest('[data-dl]'), c = e.target.closest('[data-cp]');
+  if (d) save('s/' + d.dataset.dl, 'chilsesiia-' + d.dataset.dl);
+  if (c) {
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobOf('s/' + c.dataset.cp) })]); toast('Скопійовано — встав у сторіс'); }
+    catch(_) { toast('Браузер не дозволив копіювати — натисни «Зберегти»'); }
+  }
+});
+document.getElementById('all').addEventListener('click', async e => {
+  if (!window.JSZip) { toast('Архіватор ще вантажиться, спробуй за секунду'); return; }
+  const btn = e.currentTarget; btn.disabled = true; btn.textContent = 'Збираю архів…';
+  try { const z = new JSZip(); for (const f of allFiles()) z.file(f, await blobOf('s/' + f));
+    saveBlob(await z.generateAsync({ type: 'blob' }), 'chilsesiia-stickers.zip'); toast('Архів збережено'); }
+  catch(_) { toast('Не вдалося зібрати архів'); }
+  btn.disabled = false; btn.textContent = 'Завантажити всі (ZIP)';
+});
+}
+</script>
+<script src="jszip.min.js"></script>
+</body>
+</html>

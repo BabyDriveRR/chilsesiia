@@ -550,7 +550,7 @@ async function onDbEvent(ev: any) {
   const items = (Array.isArray(o.items) ? o.items : []).map((i: any) => i.t + (i.u === "page" ? ` × ${i.q} стор.` : i.u === "hr" ? ` × ${i.q} год` : "")).join("\n• ");
   if (ev.type === "INSERT" && c.admin) {
     const kb: Kb | undefined = c.site ? [[{ text: "Відкрити адмінку", url: c.site + "/admin.html" }]] : undefined;
-    await send(c.admin, `🆕 <b>Нова заявка №${esc(o.no)}</b> · ${o.source === "telegram" ? "з Telegram" : "з сайту"}\n\n👤 ${esc(o.name)} · ${esc(o.contact)}\n🎓 ${esc(o.level || "")} · ${esc(o.subject || "")}${o.topic ? "\n📌 " + esc(o.topic) : ""}\n📅 Захист: ${dmy(o.defense)}\n🔬 Дослідження: ${esc(o.research || "—")}\n✅ Унікальність: ${esc(o.uniq || "за вимогами")}\n\n• ${esc(items)}\n\n<b>${fmt(o.total)}</b>`, kb);
+    await send(c.admin, `🆕 <b>Нова заявка №${esc(o.no)}</b> · ${o.source === "telegram" ? "з Telegram" : o.source === "manual" ? `додано вручну${o.channel ? " (" + esc(o.channel) + ")" : ""}` : "з сайту"}\n\n👤 ${esc(o.name)} · ${esc(o.contact)}\n🎓 ${esc(o.level || "")} · ${esc(o.subject || "")}${o.topic ? "\n📌 " + esc(o.topic) : ""}\n📅 Захист: ${dmy(o.defense)}\n🔬 Дослідження: ${esc(o.research || "—")}\n✅ Унікальність: ${esc(o.uniq || "за вимогами")}\n\n• ${esc(items)}\n\n<b>${fmt(o.total)}</b>`, kb);
     return;
   }
   if (ev.type === "UPDATE") await onTeamEvent(o, old);

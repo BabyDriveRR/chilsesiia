@@ -39,6 +39,10 @@ const S: Svc[] = [
 const byId = Object.fromEntries(S.map((s) => [s.id, s]));
 const UNIT = { fix: "", page: "/стор.", hr: "/год", pc: "/шт." } as const;
 const PKG = ["kurs", "dipl", "mag"], INCL = ["edit", "calc", "plag"];
+// Напрям: чим складніший предмет, тим дорожче (множник до всієї суми); для школярів не застосовується
+const AREAS: [string, string, number][] = [["hum", "Гуманітарні", 1], ["econ", "Економіка, облік, фінанси, маркетинг", 1.15], ["law", "Право, міжнар. відносини, публ. управління", 1.2], ["tech", "Технічні, IT, математика, природничі", 1.3], ["med", "Медицина, фармація, біологія", 1.3], ["other", "Інше / не знаю", 1]];
+const areaOf = (id: string) => AREAS.find((a) => a[0] === id);
+const mulTxt = (m: number) => "×" + String(m).replace(".", ",");
 const DEF = { fix: 1, page: 20, hr: 1, pc: 1 } as const;
 const LEVELS = ["Школяр", "Студент", "Інше"];
 const STAGES = [
@@ -315,7 +319,8 @@ export function calc(d: Record<string, any>) {
     sum += line;
     return { t: id === "calc" && tools ? s.t + " (дослідження)" : s.t, q, u: s.u, p: incl ? 0 : s.p, line, incl };
   }).filter(Boolean);
-  return { lines, total: Math.round(sum / 10) * 10, k: pkg ? 1 : k, pkg };
+  const am = d.level === "Школяр" ? 1 : (areaOf(d.area)?.[2] || 1);
+  return { lines, total: Math.round(sum * am / 10) * 10, k: pkg ? 1 : k, pkg, am };
 }
 
 // ---------- Покрокова заявка ----------
@@ -342,6 +347,7 @@ async function ask(chat: number, st: State, from: any) {
       st.msg = r?.result?.message_id; return;
     }
     case "subject": return send(chat, "Крок 3. Предмет або спеціальність? Напиши текстом.\n<i>Напр.: Маркетинг</i>");
+    case "area": return send(chat, "До якого напряму належить предмет? Від цього залежить складність і ціна.", AREAS.map((a, i) => [{ text: `${a[1]}${a[2] !== 1 ? " (" + mulTxt(a[2]) + ")" : ""}`, callback_data: "ar:" + i }]));
     case "topic": return send(chat, "Крок 4. Тема роботи? Якщо теми ще немає — допоможемо обрати.", [[{ text: "Пропустити ➡️", callback_data: "skip" }]]);
     case "pages": return send(chat, "Крок 5. Скільки сторінок має бути робота (за методичкою)? Обери або напиши числом.", [
       PAGES.slice(0, 4).map((n) => ({ text: String(n), callback_data: "pg:" + n })),
@@ -385,6 +391,7 @@ async function ask(chat: number, st: State, from: any) {
         c.lines.map((l) => `• ${esc(l.t)}${l.incl ? " — входить у супровід" : `${l.u === "page" ? ` × ${l.q} стор.` : l.u === "hr" ? ` × ${l.q} год` : l.u === "pc" ? ` × ${l.q} шт. (кількість уточнимо)` : ""} — ${fmt(l.line)}`}`).join("\n") +
         (c.pkg && d.research === "help" ? "\n• Допомога з дослідженням — входить у супровід" : "") +
         ((d.items?.kurs || d.items?.dipl || d.items?.mag) ? "\n• Доповідь і презентація — 0 ₴ 🎁" : "") +
+        (c.am > 1 ? `\n📚 Складність напряму ${mulTxt(c.am)}` : "") +
         (c.k > 1 ? `\n⏱ Терміновість ×${String(c.k).replace(".", ",")}` : "") +
         `\n\n<b>Орієнтовно: ${c.pkg ? "від " : ""}${fmt(c.total)}</b>` +
         (c.pkg ? `\nУсе перелічене входить у супровід. Ціна розрахована на обсяг ${d.pages ? d.pages + " стор." : "за методичкою"}; якщо він згодом зросте на 10 і більше сторінок — доплата погоджується окремо. Рукописні правки керівника — 25 ₴/стор.` : "\nОстаточну суму консультант підтвердить після перегляду методички.");
@@ -394,7 +401,7 @@ async function ask(chat: number, st: State, from: any) {
 }
 
 const NEXT: Record<string, (d: Record<string, any>) => string> = {
-  level: () => "services", services: () => "subject", subject: () => "topic", topic: () => "pages", pages: () => "defense", defense: () => "research",
+  level: () => "services", services: () => "subject", subject: (d) => d.level === "Школяр" ? "topic" : "area", area: () => "topic", topic: () => "pages", pages: () => "defense", defense: () => "research",
   research: (d) => d.research === "none" || d.research === "unknown" ? "uniq" : "rbase", rbase: () => "rfrom", rfrom: () => "rto",
   rto: (d) => d.research === "help" ? "rhelp" : "uniq", rhelp: (d) => (d.rhelp || []).includes(3) ? "prog" : "uniq", prog: () => "uniq", uniq: () => "name", name: () => "contact",
   contact: () => "consent", consent: () => "confirm",
@@ -414,7 +421,7 @@ async function submit(chat: number, st: State) {
     research: RESEARCH[d.research], research_base: d.rbase || null, research_from: d.rfrom || null, research_to: d.rto || null,
     research_help: d.research === "help" ? (d.rhelp || []).map((i: number) => TOOLS[i]).join("; ") || null : null,
     uniq: d.uniq || null, uniq_system: "Plag", source: "telegram", tg_chat_id: chat, contact_pref: "telegram",
-    pages: +d.pages || null, program: d.program || null,
+    pages: +d.pages || null, program: d.program || null, area: d.level === "Школяр" ? null : (d.area || null),
   };
   let no = "";
   for (let i = 0; i < 3 && !no; i++) {
@@ -604,6 +611,7 @@ async function onCallback(q: any) {
     await setState(chat, st);
     return tg("editMessageReplyMarkup", { chat_id: chat, message_id: msgId, reply_markup: { inline_keyboard: toolsKb(d) } });
   }
+  if (k === "ar" && st.step === "area" && AREAS[+v]) { d.area = AREAS[+v][0]; await edit(chat, msgId, `Напрям — <b>${esc(AREAS[+v][1])}</b>`); return advance(chat, st, from); }
   if (k === "pg" && st.step === "pages") { d.pages = +v || 0; await edit(chat, msgId, `Крок 5. Обсяг — <b>${d.pages ? d.pages + " стор." : "уточнимо"}</b>`); return advance(chat, st, from); }
   if (k === "pr" && st.step === "prog" && PROGS[+v]) { d.program = PROGS[+v]; await edit(chat, msgId, `Програма — <b>${esc(d.program)}</b>`); return advance(chat, st, from); }
   if (k === "uq" && st.step === "uniq") { d.uniq = v === "-" ? "" : v; await edit(chat, msgId, `Крок 8. Унікальність — <b>${esc(d.uniq || "за вимогами закладу")}</b>`); return advance(chat, st, from); }

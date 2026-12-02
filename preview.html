@@ -516,6 +516,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
               <button type="button" data-v="Магістр" aria-pressed="false">Магістр</button>
             </div></div>
           <div><label for="subj">Предмет / спеціальність *</label><input id="subj" required placeholder="Напр., Маркетинг"></div>
+          <div id="areaBox"><label for="area">Напрям *</label><select id="area"></select><p class="small" style="margin-top:4px" id="areaHint">Від напряму залежить складність, а отже й ціна.</p></div>
           <div><label for="date">Коли захист або здача *</label><input id="date" type="date" required></div>
           <div class="full"><label for="topic">Тема</label><input id="topic" placeholder="Якщо теми ще немає — допоможемо обрати"></div>
           <div><label for="pages">Обсяг роботи, сторінок</label><input id="pages" type="number" min="1" max="500" inputmode="numeric" placeholder="Напр.: 35 (за методичкою)"></div>
@@ -803,6 +804,10 @@ const S = [
   ["short","all","Тези, статті, реферати, есе","Допоможемо зі структурою, джерелами й оформленням, перевіримо й відредагуємо твій текст із коментарями. 150 ₴ за 5 сторінок, далі 30 ₴ за сторінку.",30,"page","pen","",5]
 ].map(a=>({id:a[0],g:a[1],t:a[2],d:a[3],p:a[4],u:a[5],ic:a[6],tag:a[7],min:a[8]||0}));
 const PKG = ["kurs","dipl","mag"], INCL = ["edit","calc","plag"];
+// Напрям: чим складніший предмет, тим дорожче (множник до всієї суми)
+const AREAS = [["hum","Гуманітарні: філологія, історія, педагогіка, психологія, соціологія",1],["econ","Економіка, облік, фінанси, маркетинг, менеджмент",1.15],["law","Право, міжнародні відносини, публічне управління",1.2],["tech","Технічні, IT, математика, фізика, хімія, інженерія",1.3],["med","Медицина, фармація, біологія, ветеринарія",1.3],["other","Інше / не знаю — уточнить менеджер",1]];
+const areaOf = id => AREAS.find(a=>a[0]===id) || AREAS[AREAS.length-1];
+const mulTxt = m => "×"+String(m).replace(".",",");
 const isPkg = c => PKG.some(id=>c[id]);
 const qOf = (s,q) => Math.max(q, s.min||0);
 const byId = Object.fromEntries(S.map(s=>[s.id,s]));
@@ -900,6 +905,7 @@ function renderCart(){
   const ids = Object.keys(cart);
   $("addSel").innerHTML = `<option value="">+ Додати послугу…</option>` + S.filter(s=>!cart[s.id]).map(s=>`<option value="${s.id}">${esc(s.t)}</option>`).join("");
   days = $("date").value ? Math.round((new Date($("date").value)-today)/864e5) : null;
+  const school = document.querySelector("#lvl [aria-pressed=true]")?.dataset.v==="Школяр", ar = areaOf($("area").value), am = school ? 1 : ar[2];
   let k = 1, kl = "звичайний"; if(days!==null){ if(days<3){k=1.5;kl="терміново ×1,5"} else if(days<7){k=1.2;kl="скорочений ×1,2"} }
   const refOk = /^ZL-[A-Z0-9]{4}$/.test($("ref").value.trim().toUpperCase()) && $("ref").value.trim().toUpperCase()!==myCode;
   const pkg = isPkg(cart), rt = pkg ? 0 : toolsHrs();
@@ -915,13 +921,14 @@ function renderCart(){
   if(pkg && toolsHrs()) $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">Допомога з дослідженням<small>Методики, анкета, обробка — у межах супроводу</small></div><span class="lp" style="color:var(--ok);font-size:13px">входить</span></div>`);
   if(pkg) $("cart").insertAdjacentHTML("beforeend",`<p class="small" style="margin:8px 2px 0">Редагування, статистика й перевірка на унікальність входять у супровід. Ціна розрахована на обсяг${+$("pages").value?" "+$("pages").value+" стор.":" за методичкою"}; якщо згодом він зросте на 10 і більше сторінок — доплата погоджується окремо. Рукописні правки керівника — 25 ₴/стор.</p>`);
   if(PKG.some(id=>cart[id]&&id!=="man")) $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">Доповідь і презентація до захисту<small>У подарунок до супроводу</small></div><span class="lp" style="color:var(--ok)">0 ₴</span></div>`);
+  sum = Math.round(sum*am);
   const disc = refOk ? Math.round(sum*0.1) : 0;
   total = Math.round((sum-disc)/10)*10;
   $("sCount").textContent = ids.length+" "+plural(ids.length,"послуга","послуги","послуг");
   $("sDays").textContent = days===null?"—":"до захисту "+days+" "+plural(days,"день","дні","днів");
   $("sPrice").textContent = (pkg?"від ":"")+fmt(total);
   $("sPre").textContent = fmt(total/2);
-  $("sLines").innerHTML = [["Послуги",fmt(sum)],["Терміновість",kl],["Промокод",refOk?"−"+fmt(disc):($("ref").value.trim()?"не дійсний":"—")],["Друга частина 50%","після погодження плану з керівником"],["Правки викладача","безкоштовно до захисту"],["Доповідь і презентація",(cart.kurs||cart.dipl)?"0 ₴":"—"]]
+  $("sLines").innerHTML = [["Послуги",fmt(sum)],...(am!==1?[["Складність напряму",mulTxt(am)]]:[]),["Терміновість",kl],["Промокод",refOk?"−"+fmt(disc):($("ref").value.trim()?"не дійсний":"—")],["Друга частина 50%","після погодження плану з керівником"],["Правки викладача","безкоштовно до захисту"],["Доповідь і презентація",(cart.kurs||cart.dipl)?"0 ₴":"—"]]
     .map(r=>`<div><span class="mut">${r[0]}</span><span>${r[1]}</span></div>`).join("");
 }
 $("cart").addEventListener("click",e=>{
@@ -931,7 +938,12 @@ $("cart").addEventListener("click",e=>{
 $("cart").addEventListener("change",e=>{ const i=e.target.closest("input[data-id]"); if(i){ cart[i.dataset.id]=Math.min(300,Math.max(byId[i.dataset.id].min||1,parseInt(i.value)||1)); saveCart(); } });
 $("addBtn").addEventListener("click",()=>{ const id=$("addSel").value; if(id){ cart[id]=qOf(byId[id], byId[id].u==="page"&&+$("pages").value ? Math.min(500,+$("pages").value) : (byId[id].min||DEF[byId[id].u])); saveCart(); renderServices(); } });
 ["date","ref"].forEach(id=>$(id).addEventListener("input",renderCart));
-document.querySelectorAll("#lvl button").forEach(b=>b.addEventListener("click",()=>document.querySelectorAll("#lvl button").forEach(x=>x.setAttribute("aria-pressed",x===b))));
+document.querySelectorAll("#lvl button").forEach(b=>b.addEventListener("click",()=>{ document.querySelectorAll("#lvl button").forEach(x=>x.setAttribute("aria-pressed",x===b)); syncArea(); renderCart(); }));
+$("area").innerHTML = AREAS.map(a=>`<option value="${a[0]}">${esc(a[1])}${a[2]!==1?" ("+mulTxt(a[2])+")":""}</option>`).join("");
+$("area").value = store.get("area","hum");
+function syncArea(){ $("areaBox").hidden = document.querySelector("#lvl [aria-pressed=true]")?.dataset.v==="Школяр"; }
+$("area").addEventListener("change",()=>{ store.set("area",$("area").value); renderCart(); });
+syncArea();
 /* ---------- Спосіб зв'язку ---------- */
 const cpref = () => document.querySelector("#cpref [aria-pressed=true]").dataset.v;
 function syncPref(){ const site = cpref()==="site";
@@ -1024,6 +1036,7 @@ $("f").addEventListener("submit", async e=>{
   const rv = rsVal(), row = { level:data.level, subject:data.subject, topic:data.topic, defense:data.defense||null, name:data.name, contact:data.contact,
     message:data.message, promo:data.promo, items, total, research:data.research, research_base:data.researchBase||null,
     research_from: rv!=="none"?$("rsFrom").value:null, research_to: rv!=="none"?$("rsTo").value:null, research_help:data.researchHelp||null, uniq:data.uniq||null, uniq_system:"Plag", ready:data.ready, program:data.program, pages: parseInt($("pages").value,10)||null, link_code: code,
+    area: document.querySelector("#lvl [aria-pressed=true]").dataset.v==="Школяр" ? null : $("area").value,
     contact_pref: cpref(), client_email: cpref()==="site" ? $("email").value.trim().toLowerCase() : null };
   const sentNo = await send(data, row);
   $("send").disabled = false; $("send").textContent = "Надіслати заявку";

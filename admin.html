@@ -482,6 +482,9 @@ const SVC_ALL = [
   ["Онлайн-консультація",400,"hr",200,0,1],["Репетитор з предмета",350,"hr",200,0,1],["Есе і твори: навчимо писати",250,"fix",120,0,1],["Оформлення за ДСТУ і методичкою",15,"page",6,0,1]
 ];
 const SVC = SVC_ALL.filter(x=>!x[5]);
+// Напрям: множник складності до всієї суми (як на сайті й у боті)
+const AREAS = [["hum","Гуманітарні",1],["econ","Економіка, облік, фінанси, маркетинг",1.15],["law","Право, міжнар. відносини, публ. управління",1.2],["tech","Технічні, IT, математика, природничі",1.3],["med","Медицина, фармація, біологія",1.3],["other","Інше / не знаю",1]];
+const areaTxt = id => { const a = AREAS.find(x=>x[0]===id); return a ? a[1]+(a[2]!==1?" (×"+String(a[2]).replace(".",",")+")":"") : ""; };
 const PKG_RE = /^Супровід (курсової|дипломної|магістерської)/, INCL_RE = /^(Редагування з коментарями|Практична частина і статистика|Перевірка на унікальність)/;
 const UNIT_SHORT = { fix:"", page:"/стор.", hr:"/год", pc:"/шт." };
 const svcOf = t => SVC_ALL.find(x=>String(t||"").startsWith(x[0]));
@@ -763,7 +766,7 @@ function openOrder(id){
       ${o.promo?`<div><span class="mut">Промокод</span><span>${esc(o.promo)}</span></div>`:""}</div></div>
     <div class="sec"><h3>Про роботу</h3><dl class="kv">
       <dt>Джерело</dt><dd>${o.source==="telegram"?"Telegram-бот":o.source==="manual"?"Додано вручну":"Сайт"}</dd><dt>Сповіщення</dt><dd>${o.tg_chat_id?'<span class="okc">🔔 Telegram підключено</span>':'<span class="mut">не підключено</span>'}</dd>
-      <dt>Рівень</dt><dd>${esc(o.level||"—")}</dd><dt>Предмет</dt><dd>${esc(o.subject||"—")}</dd><dt>Тема</dt><dd>${esc(o.topic||"—")}</dd><dt>Обсяг</dt><dd>${o.pages?o.pages+" стор.":"—"}</dd>${o.ready?`<dt>Що вже є</dt><dd>${esc(o.ready)}</dd>`:""}
+      <dt>Рівень</dt><dd>${esc(o.level||"—")}</dd><dt>Предмет</dt><dd>${esc(o.subject||"—")}</dd>${o.area?`<dt>Напрям</dt><dd>${esc(areaTxt(o.area))}</dd>`:""}<dt>Тема</dt><dd>${esc(o.topic||"—")}</dd><dt>Обсяг</dt><dd>${o.pages?o.pages+" стор.":"—"}</dd>${o.ready?`<dt>Що вже є</dt><dd>${esc(o.ready)}</dd>`:""}
       <dt>Захист / здача</dt><dd>${dmy(o.defense)}</dd><dt>Унікальність</dt><dd>${esc(o.uniq||"за вимогами закладу")} · перевірка в Plag</dd><dt>Дослідження</dt><dd>${esc(o.research||"—")}</dd>
       ${o.research_base?`<dt>База</dt><dd>${esc(o.research_base)}</dd><dt>Дати дослідження</dt><dd>${dmy(o.research_from)} — ${dmy(o.research_to)}</dd>`:""}
       ${o.research_help?`<dt>Допомога з</dt><dd>${esc(o.research_help)}</dd>`:""}
@@ -956,6 +959,7 @@ function openNewOrder(){
     <div class="sec"><h3>Робота</h3>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
         <div><label for="noSubject">Предмет / спеціальність</label><input id="noSubject" maxlength="200"></div>
+        <div><label for="noArea">Напрям</label><select id="noArea">${AREAS.map(a=>`<option value="${a[0]}">${esc(areaTxt(a[0]))}</option>`).join("")}</select></div>
         <div><label for="noPages">Обсяг, стор.</label><input id="noPages" type="number" min="1" max="500"></div>
         <div style="grid-column:1/-1"><label for="noTopic">Тема</label><input id="noTopic" maxlength="400"></div>
         <div><label for="noDefense">Дата захисту</label><input id="noDefense" type="date"></div>
@@ -976,14 +980,16 @@ function openNewOrder(){
   const items = () => { const pkg = [...document.querySelectorAll("[data-svc]:checked")].some(c=>PKG_RE.test(SVC[+c.dataset.svc][0]));
     return [...document.querySelectorAll("[data-svc]:checked")].map(c=>{ const i=+c.dataset.svc, x=SVC[i], q=x[2]==="fix"?1:Math.max(x[4]||1,+(document.querySelector(`[data-q="${i}"]`)?.value)||1);
       return { t:x[0], q, u:x[2], p: pkg && INCL_RE.test(x[0]) ? 0 : x[1] }; }); };
-  const calc = () => { $("noTotal").value = items().reduce((s,i)=>s+i.p*(i.u==="fix"?1:i.q),0); };
+  const calc = () => { const am = $("noLevel").value==="Школяр" ? 1 : (AREAS.find(a=>a[0]===$("noArea").value)?.[2]||1);
+    $("noTotal").value = Math.round(items().reduce((s,i)=>s+i.p*(i.u==="fix"?1:i.q),0)*am/10)*10; };
+  $("noArea").onchange = calc; $("noLevel").onchange = calc;
   $("noCalc").onclick = calc;
   $("noSvc").addEventListener("change", e=>{ if(e.target.matches("[data-svc]")) calc(); });
   $("noPages").oninput = ()=>{ const n=+$("noPages").value; if(n) document.querySelectorAll("[data-q]").forEach(q=>{ if(SVC[+q.dataset.q][2]==="page") q.value=Math.max(n,SVC[+q.dataset.q][4]||0); }); calc(); };
   $("noForm").addEventListener("submit", async e=>{ e.preventDefault();
     const v = id => $(id).value.trim();
     const row = { no:String(Math.floor(100000+Math.random()*900000)), source:"manual", channel:$("noChannel").value, name:v("noName"), contact:v("noContact"),
-      level:$("noLevel").value, subject:v("noSubject")||null, topic:v("noTopic")||null, pages:+$("noPages").value||null, defense:$("noDefense").value||null,
+      level:$("noLevel").value, area: $("noLevel").value==="Школяр" ? null : $("noArea").value, subject:v("noSubject")||null, topic:v("noTopic")||null, pages:+$("noPages").value||null, defense:$("noDefense").value||null,
       uniq:v("noUniq")||null, uniq_system:"Plag", items:items(), total:Math.max(0,+$("noTotal").value||0), message:v("noMsg")||null, link_code:rnd(10) };
     if(!row.items.length && !row.total){ toast("Обери хоча б одну послугу або вкажи суму"); return; }
     $("noSave").disabled = true;

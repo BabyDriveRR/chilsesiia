@@ -798,7 +798,7 @@ const tgLink = (no, code) => BOT && code ? `https://t.me/${BOT}?start=l${no}_${c
 const newCode = () => { const A="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"; const r=new Uint32Array(12); try{ crypto.getRandomValues(r); }catch(_){ for(let i=0;i<12;i++) r[i]=Math.floor(Math.random()*1e9); } return Array.from(r,x=>A[x%A.length]).join(""); };
 const sbHeaders = () => ({ apikey: SUPABASE.anonKey, "Content-Type": "application/json" });
 const PAY = { name: "ФОП Мартинюк Владислава Михайлівна", iban: "UA000000000000000000000000000", code: "0000000000" };
-const LEGAL = { date: "[дата публікації]", address: "[адреса реєстрації ФОП]", bank: "АТ «Універсал Банк» (monobank)", email: "chilsesiia@gmail.com", telegram: "@chilsesiia", site: "[адреса сайту]" };
+const LEGAL = { date: "[дата публікації]", address: "[адреса реєстрації ФОП]", bank: "АТ «Універсал Банк» (monobank)", email: "chilsesiia@gmail.com", telegram: "@chilsesiia", site: "chilsesiia.com.ua" };
 
 // Послуги: id, група (uni/sch/all), назва, опис, ціна, одиниця (fix/page/hr), іконка, мітка
 const S = [

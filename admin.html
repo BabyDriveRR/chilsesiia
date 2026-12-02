@@ -752,7 +752,12 @@ function renderHelp(){
 $("helpQ").addEventListener("input", renderHelp);
 $("helpList").addEventListener("click",e=>{ const b=e.target.closest("[data-copy]"); if(b) copy(b.dataset.copy); });
 const AI = [];
-function aiDraw(){ $("aiLog").innerHTML = AI.map(m=>`<div class="msg ${m.role==="user"?"me":""}">${esc(m.content)}${m.role==="assistant"&&!m.err?`<span class="fl"><button type="button" data-copy="${esc(m.content)}">Копіювати</button></span>`:""}</div>`).join(""); $("aiLog").scrollTop=$("aiLog").scrollHeight; }
+const mdPlain = t => String(t).replace(/\*\*(.+?)\*\*/g,"$1").replace(/^#{1,4}\s*/gm,"").replace(/^\s*[-*]\s+/gm,"• ");
+const mdHtml = t => esc(String(t).replace(/^#{1,4}\s*/gm,"").replace(/^\s*[-*]\s+/gm,"• ")).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
+// «Коротка відповідь клієнту:» — окрема кнопка, щоб копіювати лише текст для клієнта
+const clientPart = t => { const m = mdPlain(t).match(/відповідь клієнту[^:\n]*:\s*\n?([\s\S]+)$/i); return m ? m[1].trim() : ""; };
+function aiDraw(){ $("aiLog").innerHTML = AI.map(m=>{ const cp = m.role==="assistant"&&!m.err ? clientPart(m.content) : "";
+  return `<div class="msg ${m.role==="user"?"me":""}">${m.role==="assistant"?mdHtml(m.content):esc(m.content)}${m.role==="assistant"&&!m.err?`<span class="fl">${cp?`<button type="button" data-copy="${esc(cp)}">Копіювати відповідь клієнту</button>`:""}<button type="button" data-copy="${esc(mdPlain(m.content))}">Копіювати все</button></span>`:""}</div>`; }).join(""); $("aiLog").scrollTop=$("aiLog").scrollHeight; }
 $("aiF").addEventListener("submit", async e=>{ e.preventDefault(); const q=$("aiQ").value.trim(); if(!q) return;
   AI.push({role:"user",content:q}); $("aiQ").value=""; AI.push({role:"assistant",content:"Думаю…",err:true}); aiDraw();
   let ans = "", err = false;

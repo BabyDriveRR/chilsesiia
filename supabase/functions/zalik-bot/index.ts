@@ -34,7 +34,7 @@ const S: Svc[] = [
   { id: "hw", g: "all", t: "Допомога з домашньою роботою", p: 200, u: "pc" },
   { id: "pres", g: "all", t: "Допомога з презентацією", p: 400, u: "fix" },
   { id: "man", g: "sch", t: "Супровід проєкту / МАН", p: 1500, u: "fix" },
-  { id: "essay", g: "sch", t: "Есе і твори: навчимо писати", p: 250, u: "fix" },
+  { id: "short", g: "all", t: "Тези, статті, реферати, есе", p: 30, u: "page", min: 5 },
 ];
 const byId = Object.fromEntries(S.map((s) => [s.id, s]));
 const UNIT = { fix: "", page: "/стор.", hr: "/год", pc: "/шт." } as const;

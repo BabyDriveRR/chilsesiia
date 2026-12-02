@@ -50,7 +50,7 @@ const UNIQ = ["від 50%", "від 60%", "від 70%", "від 80%", "від 90
 const TOOLS = ["Підбір методик і тестів", "Складання анкети", "Онлайн-опитування (Google Forms)", "Статистична обробка (Statistica 8, jamovi, JASP)", "Таблиці й діаграми"];
 const PAGES = [10, 20, 30, 40, 60, 80];
 const PROGS = ["Statistica", "jamovi", "JASP", "SPSS", "Excel", "На вибір виконавця"];
-const RESEARCH: Record<string, string> = { none: "немає", self: "проводить сам, без допомоги", help: "проводить сам, потрібна допомога з інструментами" };
+const RESEARCH: Record<string, string> = { none: "немає", self: "проводить сам, без допомоги", help: "проводить сам, потрібна допомога з інструментами", unknown: "не знає — уточнити з консультантом" };
 
 // ---------- Утиліти ----------
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!));
@@ -290,6 +290,7 @@ async function ask(chat: number, st: State, from: any) {
       [{ text: "Немає", callback_data: "rs:none" }],
       [{ text: "Є, проводжу сам(а)", callback_data: "rs:self" }],
       [{ text: "Є, потрібна допомога з інструментами", callback_data: "rs:help" }],
+      [{ text: "Не знаю", callback_data: "rs:unknown" }],
     ]);
     case "rbase": return send(chat, "База дослідження? <i>Напр.: ТОВ «Смаколик», м. Київ; 9-Б клас ліцею №5</i>");
     case "rfrom": return send(chat, "Дата початку дослідження (<b>ДД.ММ.РРРР</b>)?");
@@ -332,7 +333,7 @@ async function ask(chat: number, st: State, from: any) {
 
 const NEXT: Record<string, (d: Record<string, any>) => string> = {
   level: () => "services", services: () => "subject", subject: () => "topic", topic: () => "pages", pages: () => "defense", defense: () => "research",
-  research: (d) => d.research === "none" ? "uniq" : "rbase", rbase: () => "rfrom", rfrom: () => "rto",
+  research: (d) => d.research === "none" || d.research === "unknown" ? "uniq" : "rbase", rbase: () => "rfrom", rfrom: () => "rto",
   rto: (d) => d.research === "help" ? "rhelp" : "uniq", rhelp: (d) => (d.rhelp || []).includes(3) ? "prog" : "uniq", prog: () => "uniq", uniq: () => "name", name: () => "contact",
   contact: () => "consent", consent: () => "confirm",
 };

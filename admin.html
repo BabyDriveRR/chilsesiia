@@ -84,6 +84,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-botto
 }
 [data-view]{display:none}[data-view].on{display:block}
 /* kpis */
+.bill{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--line,rgba(127,127,127,.2))}.bill:first-child{border-top:0}.bill .a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.due-hot{color:#ff5a4f;font-weight:700}.due-soon{color:#e8a400;font-weight:700}.meter{height:10px;background:var(--s2);border-radius:6px;overflow:hidden;margin:4px 0 10px}.meter i{display:block;height:100%;background:var(--acc)}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
 .kpi{background:var(--s1);border-radius:var(--r);padding:16px 18px}
 .kpi b{display:block;font-size:clamp(22px,2.6vw,30px);font-weight:800;line-height:1.15;white-space:nowrap}
@@ -260,6 +261,7 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
     <!-- ЗАЯВКИ -->
     <section data-view="orders">
       <div class="top"><h1>Заявки</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn acc sm" id="newOrderBtn" type="button">+ Нова заявка</button><button class="btn ghost sm" id="refresh" type="button">↻ Оновити</button></div></div>
+      <div id="billAlert"></div>
       <div class="kpis" id="kpis"></div>
       <div class="bar">
         <div class="chips" id="chips" role="group" aria-label="Фільтр"></div>
@@ -327,6 +329,14 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
         <select id="qSel" aria-label="Квартал" style="width:auto"></select>
       </div>
       <div class="kpis" id="finK"></div>
+      <div class="panel" style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">💳 Мої платежі</h3><button class="btn ghost sm" type="button" id="billAdd">+ Додати платіж</button></div>
+        <div id="billForm" hidden style="margin-top:12px"></div>
+        <div id="bills" style="margin-top:10px"></div>
+        <p class="small" style="margin-top:10px">Бот нагадає тобі в Telegram за 14, 7, 3 і 1 день та в день оплати. Після оплати натисни «Оплачено» — дата сама перенесеться на наступний місяць, квартал чи рік.</p>
+        <h3 style="margin-top:18px">Місце в Supabase <span class="small" style="font-weight:600">безкоштовний тариф</span></h3>
+        <div id="usage"></div>
+      </div>
       <div class="fin">
         <div class="panel"><h3>Надходження за останні 6 місяців</h3><div class="bars" id="bars"></div></div>
         <div class="panel"><h3>Податки за квартал (ФОП 3 група)</h3><div class="tax" id="tax"></div>
@@ -734,6 +744,7 @@ const HELP = [
   ["Команда, рейтинг, доступ", "«Команда» — рейтинг і хто що веде. Додати людину чи дати вхід — Налаштування → Команда (лише власниця). Telegram члена команди прив'язується посиланням із його картки."],
   ["Автоматичні нагадування", "Щодня о 9:00 бот сам: нагадує виконавцю про здачу за 3 дні, за 1 день і в день дедлайну; пише власниці й менеджеру «Ранкове зведення» — прострочені роботи й хто ще не сплатив 2-гу частину; через 2 дні після того, як заявка пройшла етап «Погодження з керівником» (клієнт надіслав погоджений зміст/вступ з методами), нагадує клієнту про другу частину оплати — один раз, у бот або на пошту."],
   ["Відгуки", "Коли заявка переходить на етап «Готово до захисту», клієнт отримує прохання оцінити 1–5 (у бот або листом із посиланням у кабінет), може написати відгук і дозволити показ на сайті. Меню «Відгуки»: середня оцінка, усі відгуки, галочка «Показувати на сайті» (лише для тих, хто дозволив). Показані відгуки з'являються на головній сторінці сайту."],
+  ["Мої платежі й нагадування про оплату", "Фінанси → «Мої платежі»: домен, DNS nic.ua, ЄСВ, єдиний податок — з датою, сумою й посиланням, де оплатити. За 14, 7, 3, 1 день і в день оплати бот пише власнику в Telegram, а вгорі «Заявок» з'являється жовта плашка. Після оплати натисни «✓ Оплачено» — дата перенесеться на наступний період. Там само видно, скільки місця зайнято в Supabase (файли з 1 ГБ, база з 500 МБ); з 80% — попередження, час на тариф Pro (~25 $/міс). Бачить лише власник."],
   ["Звідки приходять клієнти", "На сайті й у боті клієнт обирає, звідки дізнався (Instagram, TikTok, Telegram, Google, друг, одногрупники/викладач, інше). У ручній заявці — поле «Звідки». Фінанси → «Звідки приходять клієнти»: скільки заявок, скільки оплатили й сума з кожного джерела — так видно, куди вкладати 15% на маркетинг."],
   ["Хто що бачить", "Власниця — все. Менеджер — заявки, клієнтів, ціни для клієнтів, чати; не бачить фінансів, ставок і оплати авторам. Виконавець — лише затверджені роботи (вільні й свої), без контактів клієнта й цін для клієнта."]
  ]],
@@ -808,6 +819,70 @@ $("revList").addEventListener("change", async e=>{ const c=e.target.closest("[da
   if(LIVE){ const { error } = await sb.from("reviews").update({published:c.checked}).eq("id",r.id); if(error){ toast("Не збережено"); return; } } else ls.set("reviews",REVIEWS);
   toast(c.checked?"Показується на сайті":"Прибрано з сайту"); renderReviews(); });
 $("revRefresh").onclick = async ()=>{ await loadReviews(); renderReviews(); };
+
+/* ---------- Мої платежі (власник) ---------- */
+let BILLS = [], USAGE = null;
+const PERIOD = { once:"разово", month:"щомісяця", quarter:"щокварталу", year:"щороку" };
+const FILES_LIMIT = 1024**3, DB_LIMIT = 500*1024**2;
+const mb = b => (b/1024**2).toLocaleString("uk-UA",{maximumFractionDigits:b<10*1024**2?1:0}) + " МБ";
+function demoBills(){ return ls.get("bills",null) || [
+  {id:"b1",title:"Домен chilsesiia.com.ua",amount:713,due:"2027-12-01",period:"year",url:"https://nic.ua/uk/my/domains",note:"Продовження в nic.ua."},
+  {id:"b2",title:"ЄСВ за квартал",amount:5707.02,due:iso(new Date(Date.now()+5*864e5)),period:"quarter",url:"https://cabinet.tax.gov.ua",note:""}]; }
+async function loadBills(){
+  if(!isOwner()) return;
+  if(!LIVE){ BILLS = demoBills(); USAGE = {files: 37*1024**2, db: 12*1024**2}; return; }
+  const { data, error } = await sb.from("bills").select("*").order("due"); if(!error) BILLS = data||[];
+  const u = await sb.rpc("storage_used"); USAGE = u.error ? null : u.data;
+}
+const dueTxt = d => { const n = daysTo(d); return n<0 ? `<span class="due-hot">прострочено на ${-n} ${plural(-n,"день","дні","днів")}</span>` : n===0 ? `<span class="due-hot">сьогодні</span>` : n<=14 ? `<span class="due-soon">через ${n} ${plural(n,"день","дні","днів")}</span>` : `<span class="mut">через ${n} ${plural(n,"день","дні","днів")}</span>`; };
+function nextDue(d, per){ const x = new Date(d+"T00:00:00"); const day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + (per==="month"?1:per==="quarter"?3:12)); x.setDate(Math.min(day, new Date(x.getFullYear(), x.getMonth()+1, 0).getDate())); return iso(x); }
+function renderBills(){
+  if(!$("bills") || !isOwner()) return;
+  BILLS.sort((a,b)=>a.due.localeCompare(b.due));
+  $("bills").innerHTML = BILLS.length ? BILLS.map(b=>`<div class="bill"><div><b>${esc(b.title)}</b>${b.amount?` · ${fmt2(b.amount)}`:""}<div class="small">до <b>${dmy(b.due)}</b> · ${dueTxt(b.due)} · ${PERIOD[b.period]||""}${b.url?` · <a href="${esc(b.url)}" target="_blank" rel="noopener">де оплатити ↗</a>`:""}</div>${b.note?`<div class="small mut" style="margin-top:3px">${esc(b.note)}</div>`:""}</div>
+    <div class="a"><button class="btn acc sm" type="button" data-bpaid="${esc(b.id)}">✓ Оплачено</button><button class="btn ghost sm" type="button" data-bedit="${esc(b.id)}" aria-label="Змінити">✎</button><button class="btn ghost sm" type="button" data-bdel="${esc(b.id)}" aria-label="Видалити">🗑</button></div></div>`).join("") : `<div class="empty">Платежів немає. Додай домен, податки чи підписки.</div>`;
+  if($("usage")) $("usage").innerHTML = USAGE ? [["Файли з чатів", USAGE.files, FILES_LIMIT, "1 ГБ"], ["База (заявки, листування)", USAGE.db, DB_LIMIT, "500 МБ"]].map(([t,v,l,lt])=>{ const p=Math.min(100,Math.round(v/l*100)); return `<div style="display:flex;justify-content:space-between;font-size:14px"><span>${t}</span><span class="${p>=80?"due-hot":"mut"}">${mb(v)} з ${lt} (${p}%)</span></div><div class="meter"><i style="width:${Math.max(1,p)}%;${p>=80?"background:#ff5a4f":""}"></i></div>`; }).join("") + `<p class="small">Коли щось дійде до 80%, тут і вгорі на головній з'явиться попередження. Тоді час переходити на тариф Pro (~25 $/міс).</p>` : `<p class="small mut">Не вдалося отримати дані.</p>`;
+  renderBillAlert();
+}
+function renderBillAlert(){
+  const el = $("billAlert"); if(!el) return;
+  if(!isOwner()){ el.innerHTML=""; return; }
+  const soon = BILLS.filter(b=>daysTo(b.due)<=14);
+  const full = USAGE && (USAGE.files/FILES_LIMIT>=.8 || USAGE.db/DB_LIMIT>=.8);
+  el.innerHTML = (soon.length||full) ? `<div class="sec" style="margin:0 0 14px;border-left:4px solid #e8a400;cursor:pointer" data-go="finance"><b>💳 Час оплатити</b><div class="small" style="margin-top:4px">${soon.map(b=>`${esc(b.title)}${b.amount?` (${fmt(b.amount)})`:""} — до ${dmy(b.due)}, ${dueTxt(b.due)}`).join("<br>")}${full?`${soon.length?"<br>":""}Місце в Supabase майже заповнене — час переходити на тариф Pro.`:""}</div><div class="small" style="margin-top:6px">Відкрити «Фінанси» →</div></div>` : "";
+}
+$("billAlert").addEventListener("click",e=>{ if(e.target.closest("[data-go]")) location.hash="finance"; });
+async function saveBills(){ if(!LIVE) ls.set("bills",BILLS); renderBills(); }
+function billForm(b){
+  const f = $("billForm"); f.hidden = false; b = b || {title:"",amount:"",due:iso(today()),period:"year",url:"",note:""};
+  f.innerHTML = `<div class="sec" style="margin:0"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
+    <div style="grid-column:1/-1"><label for="bT">Що оплатити</label><input id="bT" value="${esc(b.title)}" placeholder="Напр.: Домен, ЄСВ, Supabase Pro"></div>
+    <div><label for="bA">Сума, ₴ <span class="mut" style="font-weight:500">(можна порожньо)</span></label><input id="bA" type="number" min="0" step="0.01" value="${b.amount??""}"></div>
+    <div><label for="bD">Оплатити до</label><input id="bD" type="date" value="${esc(b.due)}"></div>
+    <div><label for="bP">Як часто</label><select id="bP">${Object.entries(PERIOD).map(([k,v])=>`<option value="${k}" ${k===b.period?"selected":""}>${v}</option>`).join("")}</select></div>
+    <div style="grid-column:1/-1"><label for="bU">Де оплатити (посилання)</label><input id="bU" value="${esc(b.url||"")}" placeholder="https://"></div>
+    <div style="grid-column:1/-1"><label for="bN">Нотатка</label><input id="bN" value="${esc(b.note||"")}"></div></div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn acc sm" type="button" id="bSave">Зберегти</button><button class="btn ghost sm" type="button" id="bCancel">Скасувати</button></div></div>`;
+  $("bCancel").onclick = ()=>{ f.hidden = true; f.innerHTML=""; };
+  $("bSave").onclick = async ()=>{
+    const v = { title:$("bT").value.trim(), amount:$("bA").value===""?null:Number($("bA").value), due:$("bD").value, period:$("bP").value, url:$("bU").value.trim()||null, note:$("bN").value.trim()||null };
+    if(!v.title || !v.due){ toast("Вкажи назву і дату"); return; }
+    if(LIVE){ const r = b.id ? await sb.from("bills").update(v).eq("id",b.id).select().single() : await sb.from("bills").insert(v).select().single(); if(r.error){ toast("Не збережено"); return; } BILLS = BILLS.filter(x=>x.id!==r.data.id).concat(r.data); }
+    else { if(b.id) Object.assign(b,v); else BILLS.push({id:"b"+Date.now(),...v}); }
+    f.hidden = true; f.innerHTML=""; toast("Збережено"); saveBills();
+  };
+}
+$("billAdd").onclick = ()=> billForm();
+$("bills").addEventListener("click", async e=>{
+  const p=e.target.closest("[data-bpaid]"), ed=e.target.closest("[data-bedit]"), dl=e.target.closest("[data-bdel]");
+  const id=(p||ed||dl)?.dataset.bpaid||(p||ed||dl)?.dataset.bedit||(p||ed||dl)?.dataset.bdel; const b=BILLS.find(x=>x.id===id); if(!b) return;
+  if(ed){ billForm(b); return; }
+  if(dl){ if(!confirm(`Видалити «${b.title}»?`)) return; if(LIVE){ const { error } = await sb.from("bills").delete().eq("id",b.id); if(error){ toast("Не видалено"); return; } } BILLS=BILLS.filter(x=>x!==b); toast("Видалено"); saveBills(); return; }
+  if(p){ if(b.period==="once"){ if(LIVE){ const { error } = await sb.from("bills").delete().eq("id",b.id); if(error){ toast("Не збережено"); return; } } BILLS=BILLS.filter(x=>x!==b); toast("Оплачено ✓"); saveBills(); return; }
+    let nd = nextDue(b.due,b.period); while(daysTo(nd) < 0) nd = nextDue(nd,b.period);
+    if(LIVE){ const { error } = await sb.from("bills").update({due:nd}).eq("id",b.id); if(error){ toast("Не збережено"); return; } }
+    b.due = nd; toast(`Оплачено ✓ Наступний раз — ${dmy(nd)}`); saveBills(); }
+});
 
 /* ---------- Чат із клієнтом ---------- */
 let MSGS = [];
@@ -1220,7 +1295,7 @@ function route(){
   if(openId) closeOrder();
   window.scrollTo(0,0);
 }
-function refreshAll(){ renderProfile(); if(ME.role==="executor"){ renderJobs(); return; } renderKpis(); renderList(); renderChats(); renderHelp(); renderReviews(); renderDeadlines(); renderTeamPage(); if(isOwner()){ renderFinance(); renderTeam(); } }
+function refreshAll(){ renderProfile(); if(ME.role==="executor"){ renderJobs(); return; } renderKpis(); renderList(); renderChats(); renderHelp(); renderReviews(); renderDeadlines(); renderTeamPage(); if(isOwner()){ renderFinance(); renderTeam(); renderBills(); } else renderBillAlert(); }
 window.addEventListener("hashchange",route);
 $("refresh").onclick = async ()=>{ await DB.load(); await DB.loadTeam(); refreshAll(); toast("Оновлено"); };
 
@@ -1233,7 +1308,7 @@ async function showApp(){
   $("whoName").innerHTML = `<span>${esc(ME.name)}</span> <span class="mut" style="font-weight:600">(${ROLE_NAME[ME.role]})</span>` + (LIVE?"":`<div class="small mut" style="font-weight:500">демо</div>`);
   $("logout").hidden = !LIVE;
   applyRole();
-  if(ME.role==="executor") await DB.loadJobs(); else { await DB.load(); quarterOptions(); await loadReviews(); }
+  if(ME.role==="executor") await DB.loadJobs(); else { await DB.load(); quarterOptions(); await loadReviews(); await loadBills(); }
   refreshAll(); route();
   const hm = location.hash.match(/^#o=([0-9a-f-]{36})$/i); if(hm && orders.some(o=>o.id===hm[1])){ history.replaceState(null,"","#orders"); route(); openOrder(hm[1]); }
   if(LIVE && ME.role!=="executor") sb.channel("chat-msgs").on("postgres_changes",{ event:"INSERT", schema:"public", table:"messages" }, p=>onNewMsg(p.new)).subscribe();

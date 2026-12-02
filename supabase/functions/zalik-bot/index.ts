@@ -221,6 +221,26 @@ async function daily() {
     const t = `☀️ <b>Ранкове зведення</b>${late.length ? `\n\n🔥 <b>Прострочені роботи (${late.length}):</b>\n${late.join("\n")}` : ""}${unpaid.length ? `\n\n💳 <b>Чекають 2-гу частину оплати:</b>\n${unpaid.join("\n")}` : ""}`;
     for (const ch of await adminChats()) await send(ch, t);
   }
+  await billsDigest();
+}
+// ---------- Мої платежі — лише власнику ----------
+async function billsDigest() {
+  const lines: string[] = [];
+  const r = await db(`bills?select=title,amount,due,url&order=due`);
+  if (r.ok) for (const b of r.data as any[]) {
+    const d = daysTo(b.due);
+    if (d < 0 || [14, 7, 3, 1, 0].includes(d)) lines.push(`• ${esc(b.title)}${b.amount ? ` — ${fmt(b.amount)}` : ""}: до ${dmy(b.due)} (${d < 0 ? `<b>прострочено на ${-d} дн.</b>` : d === 0 ? "<b>сьогодні</b>" : d === 1 ? "<b>завтра</b>" : `через ${d} дн.`})${b.url ? ` · <a href="${esc(b.url)}">оплатити</a>` : ""}`);
+  }
+  let full = "";
+  if (today().getUTCDay() === 1) {
+    const u = await db(`rpc/storage_used`, { method: "POST", body: "{}" });
+    if (u.ok && u.data) { const f = (u.data as any).files / 1024 ** 3, g = (u.data as any).db / (500 * 1024 ** 2);
+      if (f >= 0.8 || g >= 0.8) full = `\n\n📦 Місце в Supabase майже заповнене (файли ${Math.round(f * 100)}%, база ${Math.round(g * 100)}%). Час переходити на тариф Pro (~25 $/міс).`; }
+  }
+  if (!lines.length && !full) return;
+  const o = await db(`staff?role=eq.owner&active=eq.true&tg_chat_id=not.is.null&select=tg_chat_id`);
+  const t = `${lines.length ? `💳 <b>Час оплатити:</b>\n${lines.join("\n")}\n\nПісля оплати натисни «✓ Оплачено» в адмінці → Фінанси.` : ""}${full}`.trim();
+  if (o.ok) for (const x of o.data as any[]) await send(x.tg_chat_id, t);
 }
 // ---------- Прохання оцінити після «Готово до захисту» ----------
 async function askReview(o: any) {

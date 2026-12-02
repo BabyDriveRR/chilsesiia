@@ -167,10 +167,31 @@ async function clientToChat(chat: number, m: any, text: string): Promise<boolean
   await send(chat, r.ok ? `✅ Передано менеджеру (заявка №${esc(o.no)}). Відповідь прийде сюди.` : "😔 Не вдалося передати. Спробуй ще раз трохи згодом.");
   return true;
 }
+async function mailReply(o: any, msg: any) {
+  const key = env("BREVO_API_KEY");
+  if (!key) return;
+  const link = env("CABINET_URL", "https://chilsesiia.com.ua/preview.html#status");
+  const first = String(o.name || "").trim().split(/\s+/)[0];
+  const text = String(msg.body || "").trim();
+  const snippet = text ? esc(text.length > 300 ? text.slice(0, 300) + "…" : text).replace(/\n/g, "<br>") : "📎 Менеджер надіслав файл.";
+  const html = `<div style="background:#f3f3f0;padding:28px 12px;font-family:Arial,Helvetica,sans-serif;color:#121214"><div style="max-width:480px;margin:0 auto;background:#fff;border-radius:20px;padding:30px 28px">
+<div style="font-size:20px;font-weight:800;margin-bottom:18px">☕ Чілсесія</div>
+<h1 style="font-size:22px;line-height:1.3;margin:0 0 12px">${first ? esc(first) + ", м" : "М"}енеджер відповів тобі</h1>
+<p style="font-size:15px;line-height:1.55;margin:0 0 14px;color:#3a3a40">Нове повідомлення в чаті заявки №${esc(o.no)}:</p>
+<div style="background:#f3f3f0;border-radius:14px;padding:14px 16px;font-size:15px;line-height:1.55;margin:0 0 22px">${snippet}</div>
+<p style="margin:0 0 22px"><a href="${link}" style="display:inline-block;background:#ff5c5c;color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 26px;border-radius:999px">Відкрити чат</a></p>
+<p style="font-size:13px;line-height:1.5;margin:0;color:#64646b">Відповідай прямо в кабінеті на сайті. Якщо попросить увійти — введи свою пошту, і прийде лист із посиланням.</p>
+</div><p style="max-width:480px;margin:14px auto 0;font-size:12px;color:#8a8a90;text-align:center">Чілсесія · chilsesiia.com.ua · Цей лист надіслано, бо ти спілкуєшся з нами через кабінет на сайті.</p></div>`;
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST", headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender: { name: "Чілсесія", email: env("MAIL_FROM", "noreply@chilsesiia.com.ua") }, to: [{ email: o.client_email, name: o.name || undefined }], subject: `Менеджер відповів тобі · заявка №${o.no}`, htmlContent: html }),
+  }).catch(() => null);
+  if (!r || !r.ok) console.error("mail", r?.status, r ? (await r.text()).slice(0, 200) : "no response");
+}
 async function onChatMessage(msg: any) {
   const c = cfg();
   if (!UUID.test(String(msg.order_id || ""))) return;
-  const r = await db(`orders?id=eq.${msg.order_id}&select=id,no,name,tg_chat_id,contact_pref,client_user_id`);
+  const r = await db(`orders?id=eq.${msg.order_id}&select=id,no,name,tg_chat_id,contact_pref,client_user_id,client_email,unread_client`);
   const o = r.ok && r.data?.[0]; if (!o) return;
   const files: any[] = Array.isArray(msg.files) ? msg.files : [];
   const fl = files.length ? `\n📎 ${files.map((f) => esc(f.name || "файл")).join(", ")}` : "";
@@ -181,6 +202,8 @@ async function onChatMessage(msg: any) {
     for (const ch of await adminChats()) await send(ch, txt, kb);
     return;
   }
+  // Клієнт без Telegram-бота → лист «Менеджер відповів» (лише на перше непрочитане, щоб не засипати пошту)
+  if (msg.sender === "staff" && !o.tg_chat_id && o.client_email && (o.unread_client || 0) <= 1) await mailReply(o, msg);
   if (msg.sender === "staff" && o.tg_chat_id) {
     if (msg.body) await send(o.tg_chat_id, `💬 <b>Менеджер Чілсесії</b> · заявка №${esc(o.no)}\n\n${esc(msg.body)}\n\n<i>Відповісти можна прямо тут.</i>`);
     for (const f of files.slice(0, 10)) {

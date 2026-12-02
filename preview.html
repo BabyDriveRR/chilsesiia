@@ -746,20 +746,26 @@ const LEGAL = { date: "[дата публікації]", address: "[адреса
 
 // Послуги: id, група (uni/sch/all), назва, опис, ціна, одиниця (fix/page/hr), іконка, мітка
 const S = [
-  ["cons","all","Онлайн-консультація","Година з консультантом: тема, джерела, структура, будь-які питання.",400,"hr","chat",""],
   ["kurs","uni","Супровід курсової","Консультації на всіх етапах, перевірка кожного розділу з коментарями, редагування за зауваженнями викладача. Доповідь і презентація — безкоштовно.",1800,"fix","route","Популярне"],
-  ["dipl","uni","Супровід дипломної / магістерської","Персональний консультант від теми до захисту, перевірка розділів, редагування за зауваженнями. Доповідь і презентація — безкоштовно.",4500,"fix","cap","+ презентація 0 ₴"],
+  ["dipl","uni","Супровід дипломної","Персональний консультант від теми до захисту, перевірка розділів, редагування за зауваженнями. Обсяг 50–60 сторінок. Доповідь і презентація — безкоштовно.",3500,"fix","cap","+ презентація 0 ₴"],
+  ["mag","uni","Супровід магістерської","Консультант від теми до захисту, перевірка розділів і дослідження, редагування за зауваженнями. Обсяг від 80 сторінок. Доповідь і презентація — безкоштовно.",5500,"fix","cap","+ презентація 0 ₴"],
   ["edit","uni","Редагування з коментарями","Вичитаємо твій текст: логіка, стиль, помилки — з поясненнями, щоб ти розумів правки.",25,"page","pen",""],
-  ["form","all","Оформлення за ДСТУ і методичкою","Поля, зміст, нумерація, таблиці, рисунки, список джерел.",15,"page","doc",""],
   ["calc","uni","Практична частина і статистика: розберемо разом","Покажемо, як рахувати й аналізувати твої дані в Statistica 8, jamovi, JASP або Excel: описова статистика, кореляції, t-критерій, χ² тощо.",500,"hr","chart",""],
   ["plag","all","Перевірка на унікальність і ШІ","Перевіримо в сервісі Plag (plag.com.ua): звіт про запозичення і текст ШІ, поради, як самостійно їх виправити.",120,"fix","check",""],
+  ["prac","uni","Звіт з практики","Розберемо програму практики, допоможемо зі структурою звіту, щоденником і додатками, перевіримо текст із коментарями. Від 15 сторінок, далі 50 ₴ за сторінку.",50,"page","doc","",15],
+  ["pract","uni","Практичні роботи","Лабораторні, розрахункові, контрольні: пояснимо хід розв'язання на твоєму варіанті й перевіримо твої розрахунки.",300,"pc","chart",""],
+  ["hw","all","Допомога з домашньою роботою","Пояснимо тему, розберемо завдання разом і перевіримо твоє рішення — щоб наступного разу ти впорався сам.",200,"pc","book",""],
+  ["pres","all","Допомога з презентацією","Структура слайдів, оформлення і текст виступу: допоможемо зробити презентацію зрозумілою й гарною.",400,"fix","slides",""],
   ["tutor","sch","Репетитор з предмета","Заняття онлайн: пояснення теми, домашні, підготовка до контрольних і НМТ.",350,"hr","book",""],
   ["man","sch","Супровід проєкту / МАН","Ідея, план дослідження, консультації та підготовка до захисту.",1500,"fix","bulb",""],
   ["essay","sch","Есе і твори: навчимо писати","Розбір твого тексту: структура, аргументи, мова.",250,"fix","pen",""]
-].map(a=>({id:a[0],g:a[1],t:a[2],d:a[3],p:a[4],u:a[5],ic:a[6],tag:a[7]}));
+].map(a=>({id:a[0],g:a[1],t:a[2],d:a[3],p:a[4],u:a[5],ic:a[6],tag:a[7],min:a[8]||0}));
+const PKG = ["kurs","dipl","mag"], INCL = ["edit","calc","plag"];
+const isPkg = c => PKG.some(id=>c[id]);
+const qOf = (s,q) => Math.max(q, s.min||0);
 const byId = Object.fromEntries(S.map(s=>[s.id,s]));
-const UNIT = {fix:"",page:"/стор.",hr:"/год"};
-const DEF = {fix:1,page:20,hr:1};
+const UNIT = {fix:"",page:"/стор.",hr:"/год",pc:"/шт."};
+const DEF = {fix:1,page:20,hr:1,pc:1};
 
 const ICONS = {
   home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -816,16 +822,16 @@ document.addEventListener("change",e=>{ if(e.target&&e.target.id==="ready") $("r
 /* ---------- Послуги і кошик ---------- */
 let group = "uni";
 let cart = store.get("cart", {});
-const FEAT = {uni:["kurs","dipl"], sch:["man"]};
+const FEAT = {uni:["kurs","dipl","mag"], sch:["man"]};
 const card = s => `
     <article class="svc"><div class="top"><span class="em">${svg(s.ic)}</span>${s.tag?`<span class="tag">${esc(s.tag)}</span>`:""}</div>
     <h3>${esc(s.t)}</h3><p>${esc(s.d)}</p>
-    <div class="foot"><span class="pr">${s.p?`<small>від</small> ${fmt(s.p)}<small>${UNIT[s.u]}</small>`:"Безкоштовно"}</span>
+    <div class="foot"><span class="pr">${s.p?(s.min?`<small>від</small> ${fmt(s.p*s.min)}<small>/${s.min} стор.</small>`:`<small>від</small> ${fmt(s.p)}<small>${UNIT[s.u]}</small>`):"Безкоштовно"}</span>
     <button class="btn sm ${cart[s.id]?"":"ghost"} add" type="button" data-id="${s.id}" aria-pressed="${!!cart[s.id]}">${cart[s.id]?"✓ Додано":"Додати"}</button></div></article>`;
 function renderServices(){
   const list = S.filter(s=>s.g===group||s.g==="all"), f = FEAT[group]||[];
   const hint = group==="uni"
-    ? `<div class="hint"><b>Хочеш повний супровід — від теми до захисту?</b>Обирай тільки «Супровід курсової» або «Супровід дипломної / магістерської». Консультації, перевірка розділів, редагування, оформлення, доповідь і презентація вже всередині — нічого більше додавати не треба.</div>`
+    ? `<div class="hint"><b>Хочеш повний супровід — від теми до захисту?</b>Обирай «Супровід курсової», «Супровід дипломної» або «Супровід магістерської». Консультації, перевірка розділів, редагування, оформлення, доповідь і презентація вже всередині — нічого більше додавати не треба.</div>`
     : `<div class="hint"><b>Потрібен повний супровід проєкту чи МАН?</b>Обирай тільки цю картку — консультації й підготовка до захисту вже всередині.</div>`;
   $("svcGrid").innerHTML = `<div class="feat" style="grid-column:1/-1"><div style="display:grid;gap:16px">${list.filter(s=>f.includes(s.id)).map(card).join("")}</div>${hint}</div>`
     + `<h3 class="sub-h" style="grid-column:1/-1">Або окремі послуги — якщо треба щось одне</h3>`
@@ -834,7 +840,7 @@ function renderServices(){
 $("svcGrid").addEventListener("click",e=>{
   const b = e.target.closest(".add"); if(!b) return;
   const id = b.dataset.id;
-  if(cart[id]) delete cart[id]; else { cart[id] = byId[id].u==="page"&&+$("pages").value ? Math.min(500,+$("pages").value) : DEF[byId[id].u]; toast("Додано до замовлення"); }
+  if(cart[id]) delete cart[id]; else { cart[id] = qOf(byId[id], byId[id].u==="page"&&+$("pages").value ? Math.min(500,+$("pages").value) : (byId[id].min||DEF[byId[id].u])); toast("Додано до замовлення"); }
   saveCart(); renderServices();
 });
 document.querySelectorAll("#grp button").forEach(b=>b.addEventListener("click",()=>{
@@ -854,19 +860,19 @@ function renderCart(){
   days = $("date").value ? Math.round((new Date($("date").value)-today)/864e5) : null;
   let k = 1, kl = "звичайний"; if(days!==null){ if(days<3){k=1.5;kl="терміново ×1,5"} else if(days<7){k=1.2;kl="скорочений ×1,2"} }
   const refOk = /^ZL-[A-Z0-9]{4}$/.test($("ref").value.trim().toUpperCase()) && $("ref").value.trim().toUpperCase()!==myCode;
-  const pkg = !!(cart.kurs||cart.dipl), rt = pkg ? 0 : toolsHrs();
+  const pkg = isPkg(cart), rt = pkg ? 0 : toolsHrs();
   if(rt && cart.calc && cart.calc < rt) cart.calc = rt;
   let sum = 0;
   $("cart").innerHTML = ids.length ? ids.map(id=>{
-    const s = byId[id], q = cart[id], incl = pkg && id!=="kurs" && id!=="dipl", line = incl ? 0 : s.p*(s.u==="fix"?1:q)*(s.u==="hr"?1:k); sum += line;
-    const qty = s.u==="fix" ? `<span class="small">1 шт.</span>` : `<div class="qty"><button type="button" data-q="-" data-id="${id}" aria-label="Менше">−</button><input type="number" min="1" max="300" value="${q}" data-id="${id}" aria-label="Кількість"><button type="button" data-q="+" data-id="${id}" aria-label="Більше">+</button></div>`;
-    return `<div class="line"><div class="nm">${esc(s.t)}<small>${s.p?fmt(s.p)+UNIT[s.u]:"безкоштовно"}${s.u==="page"?" · сторінок":s.u==="hr"?" · годин":""}</small></div>${qty}<span class="lp"${incl?' style="color:var(--ok);font-size:13px"':""}>${incl?"входить":fmt(line)}</span><button class="rm" type="button" data-rm="${id}" aria-label="Прибрати">✕</button></div>`;
+    const s = byId[id], q = cart[id], incl = pkg && INCL.includes(id), line = incl ? 0 : s.p*(s.u==="fix"?1:qOf(s,q))*(s.u==="hr"?1:k); sum += line;
+    const qty = s.u==="fix" ? `<span class="small">1 шт.</span>` : `<div class="qty"><button type="button" data-q="-" data-id="${id}" aria-label="Менше">−</button><input type="number" min="${s.min||1}" max="300" value="${q}" data-id="${id}" aria-label="Кількість"><button type="button" data-q="+" data-id="${id}" aria-label="Більше">+</button></div>`;
+    return `<div class="line"><div class="nm">${esc(s.t)}<small>${s.p?fmt(s.p)+UNIT[s.u]:"безкоштовно"}${s.u==="page"?" · сторінок"+(s.min?` (мін. ${s.min})`:""):s.u==="hr"?" · годин":s.u==="pc"?" · кількість":""}</small></div>${qty}<span class="lp"${incl?' style="color:var(--ok);font-size:13px"':""}>${incl?"входить":fmt(line)}</span><button class="rm" type="button" data-rm="${id}" aria-label="Прибрати">✕</button></div>`;
   }).join("") : `<div class="empty">Тут поки порожньо. <a href="#services">Обери послуги</a>, щоб оформити замовлення.</div>`;
   if(rt && !cart.calc){ const line = byId.calc.p*rt; sum += line;
     $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">Допомога з дослідженням<small>${fmt(byId.calc.p)}/год · по 1 год на кожен пункт</small></div><span class="small">${rt} год</span><span class="lp">${fmt(line)}</span></div>`); }
   if(pkg && toolsHrs()) $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">Допомога з дослідженням<small>Методики, анкета, обробка — у межах супроводу</small></div><span class="lp" style="color:var(--ok);font-size:13px">входить</span></div>`);
-  if(pkg) $("cart").insertAdjacentHTML("beforeend",`<p class="small" style="margin:8px 2px 0">Усе в кошику входить у супровід. Ціна розрахована на обсяг${+$("pages").value?" "+$("pages").value+" стор.":" за методичкою"}; якщо згодом він зросте на 10 і більше сторінок — доплата погоджується окремо. Рукописні правки керівника — 25 ₴/стор.</p>`);
-  if(cart.kurs||cart.dipl) $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">Доповідь і презентація до захисту<small>У подарунок до супроводу</small></div><span class="lp" style="color:var(--ok)">0 ₴</span></div>`);
+  if(pkg) $("cart").insertAdjacentHTML("beforeend",`<p class="small" style="margin:8px 2px 0">Редагування, статистика й перевірка на унікальність входять у супровід. Ціна розрахована на обсяг${+$("pages").value?" "+$("pages").value+" стор.":" за методичкою"}; якщо згодом він зросте на 10 і більше сторінок — доплата погоджується окремо. Рукописні правки керівника — 25 ₴/стор.</p>`);
+  if(PKG.some(id=>cart[id]&&id!=="man")) $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">Доповідь і презентація до захисту<small>У подарунок до супроводу</small></div><span class="lp" style="color:var(--ok)">0 ₴</span></div>`);
   const disc = refOk ? Math.round(sum*0.1) : 0;
   total = Math.round((sum-disc)/10)*10;
   $("sCount").textContent = ids.length+" "+plural(ids.length,"послуга","послуги","послуг");
@@ -878,10 +884,10 @@ function renderCart(){
 }
 $("cart").addEventListener("click",e=>{
   const rm = e.target.closest("[data-rm]"); if(rm){ delete cart[rm.dataset.rm]; saveCart(); return; }
-  const q = e.target.closest("[data-q]"); if(q){ const id=q.dataset.id; cart[id]=Math.min(300,Math.max(1,cart[id]+(q.dataset.q==="+"?1:-1))); saveCart(); }
+  const q = e.target.closest("[data-q]"); if(q){ const id=q.dataset.id; cart[id]=Math.min(300,Math.max(byId[id].min||1,cart[id]+(q.dataset.q==="+"?1:-1))); saveCart(); }
 });
-$("cart").addEventListener("change",e=>{ const i=e.target.closest("input[data-id]"); if(i){ cart[i.dataset.id]=Math.min(300,Math.max(1,parseInt(i.value)||1)); saveCart(); } });
-$("addBtn").addEventListener("click",()=>{ const id=$("addSel").value; if(id){ cart[id]=byId[id].u==="page"&&+$("pages").value ? Math.min(500,+$("pages").value) : DEF[byId[id].u]; saveCart(); renderServices(); } });
+$("cart").addEventListener("change",e=>{ const i=e.target.closest("input[data-id]"); if(i){ cart[i.dataset.id]=Math.min(300,Math.max(byId[i.dataset.id].min||1,parseInt(i.value)||1)); saveCart(); } });
+$("addBtn").addEventListener("click",()=>{ const id=$("addSel").value; if(id){ cart[id]=qOf(byId[id], byId[id].u==="page"&&+$("pages").value ? Math.min(500,+$("pages").value) : (byId[id].min||DEF[byId[id].u])); saveCart(); renderServices(); } });
 ["date","ref"].forEach(id=>$(id).addEventListener("input",renderCart));
 document.querySelectorAll("#lvl button").forEach(b=>b.addEventListener("click",()=>document.querySelectorAll("#lvl button").forEach(x=>x.setAttribute("aria-pressed",x===b))));
 $("file").addEventListener("change",e=>{ const n=e.target.files.length; $("fileTxt").textContent = n ? "📎 Обрано файлів: "+n+" — надішли їх консультанту в Telegram" : "📎 Методичка, план або твої чернетки (необов'язково)"; });
@@ -891,7 +897,7 @@ const rsVal = () => document.querySelector('#rs input:checked').value;
 function toolsHrs(){ const r=document.querySelector('#rs input:checked'); return r&&r.value==="help" ? document.querySelectorAll("#tools input:checked").length : 0; }
 $("tools").addEventListener("change",renderCart);
 $("pages").addEventListener("input",()=>{ const n=Math.min(500,parseInt($("pages").value,10)||0); if(!n) return renderCart();
-  Object.keys(cart).forEach(id=>{ if(byId[id].u==="page") cart[id]=n; }); saveCart(); });
+  Object.keys(cart).forEach(id=>{ if(byId[id].u==="page") cart[id]=qOf(byId[id],n); }); saveCart(); });
 function syncRs(){
   const v = rsVal(), on = v!=="none";
   $("rsBox").hidden = !on; $("toolsBox").hidden = v!=="help";
@@ -953,8 +959,8 @@ $("f").addEventListener("submit", async e=>{
   if(rsVal()!=="none" && $("rsTo").value < $("rsFrom").value){ $("err").textContent="Дата завершення дослідження не може бути раніше за дату початку."; $("rsTo").focus(); return; }
   $("err").textContent = "";
   let no = newNo();
-  const pkg = !!(cart.kurs||cart.dipl);
-  const items = Object.keys(cart).map(id=>({t:byId[id].t,q:cart[id],u:byId[id].u,p:pkg&&id!=="kurs"&&id!=="dipl"?0:byId[id].p}));
+  const pkg = isPkg(cart);
+  const items = Object.keys(cart).map(id=>({t:byId[id].t,q:qOf(byId[id],cart[id]),u:byId[id].u,p:pkg&&INCL.includes(id)?0:byId[id].p}));
   const rt = pkg ? 0 : toolsHrs(); if(rt && !cart.calc) items.push({t:byId.calc.t+" (дослідження)",q:rt,u:"hr",p:byId.calc.p});
   const data = { type:"order", no, level:document.querySelector("#lvl [aria-pressed=true]").dataset.v, subject:$("subj").value.trim(), topic:$("topic").value.trim(),
     defense:$("date").value, name:$("name").value.trim(), contact:$("contact").value.trim(), message:$("msg").value.trim(), promo:$("ref").value.trim().toUpperCase(),

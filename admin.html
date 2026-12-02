@@ -446,15 +446,27 @@ const autoDeadline = defense => { if(!defense) return null; const d=new Date(def
 const deadlineOf = o => o.deadline || autoDeadline(o.defense);
 const staffName = id => (STAFF.find(x=>x.id===id)||{}).name || (id===ME.id?ME.name:"виконавець");
 // послуги (як на сайті) і ставки виконавцям за замовчуванням — власник змінює їх у «Налаштуваннях»
-const SVC = [
-  ["Супровід курсової",1800,"fix",700],["Супровід дипломної / магістерської",4500,"fix",1800],["Супровід проєкту / МАН",1500,"fix",600],
-  ["Онлайн-консультація",400,"hr",200],["Редагування з коментарями",25,"page",10],["Оформлення за ДСТУ і методичкою",15,"page",6],
-  ["Практична частина і статистика",500,"hr",250],["Перевірка на унікальність і ШІ",120,"fix",0],["Репетитор з предмета",350,"hr",200],["Есе і твори: навчимо писати",250,"fix",120]
+// [назва, базова ціна, одиниця, ставка автора за базовою ціною (₴), мін. к-сть, прихована (стара послуга)]
+// Ставка — це частка від ціни: курсова 800 з 1800 = 44,4%. Якщо ціна роботи зросте, оплата автору зросте так само.
+const SVC_ALL = [
+  ["Супровід курсової",1800,"fix",800],["Супровід дипломної",3500,"fix",1100],["Супровід магістерської",5500,"fix",2000],["Супровід проєкту / МАН",1500,"fix",600],
+  ["Редагування з коментарями",25,"page",10],["Практична частина і статистика",500,"hr",250],["Перевірка на унікальність і ШІ",120,"fix",0],
+  ["Звіт з практики",50,"page",22,15],["Практичні роботи",300,"pc",130],["Допомога з домашньою роботою",200,"pc",90],["Допомога з презентацією",400,"fix",180],
+  ["Репетитор з предмета",350,"hr",200],["Есе і твори: навчимо писати",250,"fix",120],
+  ["Онлайн-консультація",400,"hr",200,0,1],["Оформлення за ДСТУ і методичкою",15,"page",6,0,1]
 ];
-const UNIT_SHORT = { fix:"", page:"/стор.", hr:"/год" };
-const rateOf = t => { const sv = SVC.find(x=>String(t||"").startsWith(x[0])); if(!sv) return 0; const r = (SPLIT.rates||{})[sv[0]]; return r==null ? sv[3] : +r; };
-const execPayDefault = o => { const it = itemsArr(o), pkg = it.some(i=>/^Супровід/.test(i.t||"") && i.p>0);
-  return it.reduce((s,i)=>{ if(pkg && !(i.p>0)) return s; return s + rateOf(i.t)*(i.u==="fix"||!i.u?1:(+i.q||1)); },0); };
+const SVC = SVC_ALL.filter(x=>!x[5]);
+const PKG_RE = /^Супровід (курсової|дипломної|магістерської)/, INCL_RE = /^(Редагування з коментарями|Практична частина і статистика|Перевірка на унікальність)/;
+const UNIT_SHORT = { fix:"", page:"/стор.", hr:"/год", pc:"/шт." };
+const svcOf = t => SVC_ALL.find(x=>String(t||"").startsWith(x[0]));
+const rateOf = t => { const sv = svcOf(t); if(!sv) return 0; const r = (SPLIT.rates||{})[sv[0]]; return r==null ? sv[3] : +r; };
+const pctOf = t => { const sv = svcOf(t); return sv && sv[1] ? rateOf(t)/sv[1] : 0; };
+// Оплата автору = частка від ціни кожної послуги; якщо загальна сума заявки інша (терміновість, доплата, знижка) — оплата змінюється пропорційно
+const execPayDefault = o => { const it = itemsArr(o);
+  const lines = it.map(i=>({ t:i.t, a:(+i.p||0)*(i.u==="fix"||!i.u?1:(+i.q||1)) }));
+  const sum = lines.reduce((s,l)=>s+l.a,0); if(!sum) return 0;
+  const f = +o.total>0 ? +o.total/sum : 1;
+  return Math.round(lines.reduce((s,l)=>s+pctOf(l.t)*l.a*f,0)/10)*10; };
 
 function seed(){
   const t = today(), d = n => iso(new Date(t.getTime()+n*864e5)), at = n => new Date(t.getTime()-n*864e5+10*36e5).toISOString();
@@ -707,7 +719,10 @@ function openOrder(id){
   $("stPrev").onclick = ()=>setStatus(o.status-1);
   $("stNext").onclick = ()=>setStatus(o.status+1);
   $("stRedo").onclick = ()=>setStatus(REDO, `${new Date().toLocaleDateString("uk-UA")}: викладач повернув на правки`);
-  $("saveTotal").onclick = async ()=>{ const v=Math.max(0,parseInt($("dTotal").value)||0); if(await DB.update(o.id,{total:v})){ toast("Вартість збережено"); refreshAll(); openOrder(o.id); } };
+  $("saveTotal").onclick = async ()=>{ const v=Math.max(0,parseInt($("dTotal").value)||0), patch={total:v};
+    // оплата автору йде за ціною: якщо її не міняли вручну, перераховуємо пропорційно новій сумі
+    if(+o.executor_pay>0 && +o.executor_pay===execPayDefault(o)) patch.executor_pay = execPayDefault({...o,total:v});
+    if(await DB.update(o.id,patch)){ toast(patch.executor_pay?"Вартість і оплату автору оновлено":"Вартість збережено"); refreshAll(); openOrder(o.id); } };
   $("drawer").querySelectorAll("[data-pay]").forEach(b=>b.onclick = async ()=>{
     const k=b.dataset.pay, on=!o["paid"+k];
     const patch = on ? {["paid"+k]:Math.max(0,parseInt($("pa"+k).value)||0), ["paid"+k+"_at"]:$("pd"+k).value||iso(today())} : {["paid"+k]:0, ["paid"+k+"_at"]:null};
@@ -786,12 +801,14 @@ function renderTeam(){
       <button class="btn ghost sm" type="button" data-tm="act" data-id="${esc(x.id)}">${x.active===false?"Увімкнути":"Вимкнути"}</button>
       <button class="btn ghost sm" type="button" data-tm="del" data-id="${esc(x.id)}" style="color:var(--acc-t)">Видалити</button></div>`}</div>`).join("");
   $("spM").value = SPLIT.marketing;
-  $("rates").innerHTML = SVC.map((x,i)=>`<div style="align-items:center"><span>${esc(x[0])} <span class="mut">· ціна ${fmt(x[1])}${UNIT_SHORT[x[2]]}</span></span><span style="display:flex;align-items:center;gap:6px"><input type="number" min="0" step="10" data-rate="${i}" value="${rateOf(x[0])}" style="width:100px;min-height:38px;text-align:right"> ₴${UNIT_SHORT[x[2]]}</span></div>`).join("");
+  $("rates").innerHTML = SVC.map((x,i)=>`<div style="align-items:center"><span>${esc(x[0])} <span class="mut">· ціна ${fmt(x[1])}${UNIT_SHORT[x[2]]}</span></span><span style="display:flex;align-items:center;gap:6px;flex:none;white-space:nowrap"><input type="number" min="0" step="1" data-rate="${i}" value="${rateOf(x[0])}" style="width:84px;flex:none;min-height:38px;text-align:right;padding:8px 10px"> ₴${UNIT_SHORT[x[2]]} <span class="mut" data-pct="${i}" style="min-width:52px;text-align:right">${pctTxt(rateOf(x[0]),x[1])}</span></span></div>`).join("");
   ratesHint();
 }
 
-function ratesHint(){ const m=+$("spM").value||0, g=n=>+(document.querySelector(`[data-rate="${n}"]`)?.value||0);
-  $("ratesHint").innerHTML = [[0,"Курсова"],[1,"Диплом"]].map(([n,t])=>{ const p=SVC[n][1], e=g(n), mk=p*m/100, tx=p*0.06; return `${t} ${fmt(p)}: виконавцю ${fmt(e)}, маркетинг ${fmt(mk)}, податки ~${fmt(tx)} → <b>тобі ~${fmt(p-e-mk-tx)}</b> (сама — ~${fmt(p-mk-tx)})`; }).join("<br>"); }
+const pctTxt = (r,p) => p ? (Math.round(r/p*1000)/10).toString().replace(".",",")+"%" : "";
+function ratesHint(){ document.querySelectorAll("[data-pct]").forEach(el=>{ const i=+el.dataset.pct; el.textContent=pctTxt(+(document.querySelector(`[data-rate="${i}"]`)?.value||0),SVC[i][1]); });
+  const m=+$("spM").value||0, g=n=>+(document.querySelector(`[data-rate="${n}"]`)?.value||0);
+  $("ratesHint").innerHTML = [[0,"Курсова"],[1,"Диплом"],[2,"Магістерська"]].map(([n,t])=>{ const p=SVC[n][1], e=g(n), mk=p*m/100, tx=p*0.06; return `${t} ${fmt(p)}: виконавцю ${fmt(e)}, маркетинг ${fmt(mk)}, податки ~${fmt(tx)} → <b>тобі ~${fmt(p-e-mk-tx)}</b> (сама — ~${fmt(p-mk-tx)})`; }).join("<br>"); }
 document.addEventListener("input",e=>{ if(e.target.matches("[data-rate],#spM")) ratesHint(); });
 $("spSave").onclick = async ()=>{ const rates={}; document.querySelectorAll("[data-rate]").forEach(el=>{ rates[SVC[+el.dataset.rate][0]] = Math.max(0,+el.value||0); });
   const v={ ...SPLIT, marketing:Math.min(60,Math.max(0,+$("spM").value||0)), rates }; delete v.executor;
@@ -846,24 +863,24 @@ function openNewOrder(){
         <div><label for="noUniq">Унікальність</label><input id="noUniq" maxlength="20" placeholder="напр. від 80%"></div>
       </div></div>
     <div class="sec"><h3>Послуги</h3>
-      <div id="noSvc" style="display:grid;gap:8px">${SVC.map((x,i)=>`<label style="display:flex;gap:10px;align-items:center;font-weight:600;margin:0"><input type="checkbox" data-svc="${i}" style="width:20px;height:20px;min-height:0"><span style="flex:1">${esc(x[0])} <span class="mut">· ${fmt(x[1])}${UNIT_SHORT[x[2]]}</span></span>${x[2]==="fix"?"":`<input type="number" min="1" max="500" data-q="${i}" value="${x[2]==="page"?20:1}" style="width:80px;min-height:38px" aria-label="Кількість">`}</label>`).join("")}</div>
+      <div id="noSvc" style="display:grid;gap:8px">${SVC.map((x,i)=>`<label style="display:flex;gap:10px;align-items:center;font-weight:600;margin:0"><input type="checkbox" data-svc="${i}" style="width:20px;height:20px;min-height:0"><span style="flex:1">${esc(x[0])} <span class="mut">· ${fmt(x[1])}${UNIT_SHORT[x[2]]}</span></span>${x[2]==="fix"?"":`<input type="number" min="${x[4]||1}" max="500" data-q="${i}" value="${x[4]||(x[2]==="page"?20:1)}" style="width:80px;min-height:38px" aria-label="Кількість">`}</label>`).join("")}</div>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:12px;align-items:end">
         <div><label for="noTotal">Сума, ₴</label><input id="noTotal" type="number" min="0" step="10" value="0"></div>
         <button class="btn ghost sm" type="button" id="noCalc" style="min-height:44px">Порахувати</button>
       </div>
-      <p class="small" style="margin-top:6px">Супровід курсової чи диплома включає інші послуги — вони рахуються як «входить». Суму можна змінити вручну.</p></div>
+      <p class="small" style="margin-top:6px">Супровід курсової, дипломної чи магістерської включає редагування, статистику й перевірку — вони рахуються як «входить». Суму можна змінити вручну.</p></div>
     <div class="sec"><h3>Коментар</h3><textarea id="noMsg" rows="3" maxlength="4000" placeholder="Що вже є, вимоги, домовленості…"></textarea></div>
     <div class="sec"><button class="btn acc" type="submit" id="noSave">Створити заявку</button></div>
     </form>`;
   $("drawer").classList.add("on"); $("scrim").hidden = false;
   $("dClose").onclick = closeOrder;
-  const items = () => { const pkg = [...document.querySelectorAll("[data-svc]:checked")].some(c=>/^Супровід/.test(SVC[+c.dataset.svc][0]));
-    return [...document.querySelectorAll("[data-svc]:checked")].map(c=>{ const i=+c.dataset.svc, x=SVC[i], q=x[2]==="fix"?1:Math.max(1,+(document.querySelector(`[data-q="${i}"]`)?.value)||1);
-      return { t:x[0], q, u:x[2], p: pkg && !/^Супровід/.test(x[0]) ? 0 : x[1] }; }); };
+  const items = () => { const pkg = [...document.querySelectorAll("[data-svc]:checked")].some(c=>PKG_RE.test(SVC[+c.dataset.svc][0]));
+    return [...document.querySelectorAll("[data-svc]:checked")].map(c=>{ const i=+c.dataset.svc, x=SVC[i], q=x[2]==="fix"?1:Math.max(x[4]||1,+(document.querySelector(`[data-q="${i}"]`)?.value)||1);
+      return { t:x[0], q, u:x[2], p: pkg && INCL_RE.test(x[0]) ? 0 : x[1] }; }); };
   const calc = () => { $("noTotal").value = items().reduce((s,i)=>s+i.p*(i.u==="fix"?1:i.q),0); };
   $("noCalc").onclick = calc;
   $("noSvc").addEventListener("change", e=>{ if(e.target.matches("[data-svc]")) calc(); });
-  $("noPages").oninput = ()=>{ const n=+$("noPages").value; if(n) document.querySelectorAll("[data-q]").forEach(q=>{ if(SVC[+q.dataset.q][2]==="page") q.value=n; }); calc(); };
+  $("noPages").oninput = ()=>{ const n=+$("noPages").value; if(n) document.querySelectorAll("[data-q]").forEach(q=>{ if(SVC[+q.dataset.q][2]==="page") q.value=Math.max(n,SVC[+q.dataset.q][4]||0); }); calc(); };
   $("noForm").addEventListener("submit", async e=>{ e.preventDefault();
     const v = id => $(id).value.trim();
     const row = { no:String(Math.floor(100000+Math.random()*900000)), source:"manual", channel:$("noChannel").value, name:v("noName"), contact:v("noContact"),

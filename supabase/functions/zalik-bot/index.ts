@@ -21,22 +21,26 @@ const cfg = () => ({
 });
 
 // ---------- Дані (ті самі, що на сайті) ----------
-type Svc = { id: string; g: string; t: string; p: number; u: "fix" | "page" | "hr" };
+type Svc = { id: string; g: string; t: string; p: number; u: "fix" | "page" | "hr" | "pc"; min?: number };
 const S: Svc[] = [
-  { id: "cons", g: "all", t: "Онлайн-консультація", p: 400, u: "hr" },
   { id: "kurs", g: "uni", t: "Супровід курсової", p: 1800, u: "fix" },
-  { id: "dipl", g: "uni", t: "Супровід дипломної / магістерської", p: 4500, u: "fix" },
+  { id: "dipl", g: "uni", t: "Супровід дипломної", p: 3500, u: "fix" },
+  { id: "mag", g: "uni", t: "Супровід магістерської", p: 5500, u: "fix" },
   { id: "edit", g: "uni", t: "Редагування з коментарями", p: 25, u: "page" },
-  { id: "form", g: "all", t: "Оформлення за ДСТУ і методичкою", p: 15, u: "page" },
   { id: "calc", g: "uni", t: "Практична частина і статистика", p: 500, u: "hr" },
   { id: "plag", g: "all", t: "Перевірка на унікальність і ШІ", p: 120, u: "fix" },
+  { id: "prac", g: "uni", t: "Звіт з практики", p: 50, u: "page", min: 15 },
+  { id: "pract", g: "uni", t: "Практичні роботи", p: 300, u: "pc" },
+  { id: "hw", g: "all", t: "Допомога з домашньою роботою", p: 200, u: "pc" },
+  { id: "pres", g: "all", t: "Допомога з презентацією", p: 400, u: "fix" },
   { id: "tutor", g: "sch", t: "Репетитор з предмета", p: 350, u: "hr" },
   { id: "man", g: "sch", t: "Супровід проєкту / МАН", p: 1500, u: "fix" },
   { id: "essay", g: "sch", t: "Есе і твори: навчимо писати", p: 250, u: "fix" },
 ];
 const byId = Object.fromEntries(S.map((s) => [s.id, s]));
-const UNIT = { fix: "", page: "/стор.", hr: "/год" } as const;
-const DEF = { fix: 1, page: 20, hr: 1 } as const;
+const UNIT = { fix: "", page: "/стор.", hr: "/год", pc: "/шт." } as const;
+const PKG = ["kurs", "dipl", "mag"], INCL = ["edit", "calc", "plag"];
+const DEF = { fix: 1, page: 20, hr: 1, pc: 1 } as const;
 const LEVELS = ["Школяр", "Студент", "Інше"];
 const STAGES = [
   "Оформлення замовлення", "Передоплата 50%", "Планування роботи", "Погодження з керівником",
@@ -234,20 +238,22 @@ export function calc(d: Record<string, any>) {
   const q0: Record<string, number> = { ...items };
   // Обсяг роботи → кількість сторінок для посторінкових послуг
   const pages = +d.pages || 0;
-  for (const id of Object.keys(q0)) if (byId[id].u === "page" && pages) q0[id] = pages;
+  for (const id of Object.keys(q0)) if (byId[id]?.u === "page" && pages) q0[id] = pages;
   // Допомога з інструментами дослідження → години практичної частини (по 1 год на кожен пункт)
   // Пакет супроводу (курсова/диплом): усе разом за ціною пакета, решта послуг і дослідження входять
-  const pkg = !!(items.kurs || items.dipl);
+  const pkg = PKG.some((id) => items[id]);
   const tools = d.research === "help" && !pkg ? (d.rhelp || []).length : 0;
   if (tools) q0.calc = Math.max(q0.calc || 0, tools);
   let sum = 0;
   const lines = Object.keys(q0).map((id) => {
-    const s = byId[id], q = q0[id];
-    const incl = pkg && id !== "kurs" && id !== "dipl";
+    const s = byId[id];
+    if (!s) return null as any;
+    const q = Math.max(q0[id], s.min || 0);
+    const incl = pkg && INCL.includes(id);
     const line = incl ? 0 : s.p * (s.u === "fix" ? 1 : q) * (s.u === "hr" ? 1 : k);
     sum += line;
     return { t: id === "calc" && tools ? s.t + " (дослідження)" : s.t, q, u: s.u, p: incl ? 0 : s.p, line, incl };
-  });
+  }).filter(Boolean);
   return { lines, total: Math.round(sum / 10) * 10, k: pkg ? 1 : k, pkg };
 }
 
@@ -256,7 +262,7 @@ const svcKb = (d: Record<string, any>): Kb => {
   const grp = d.level === "Школяр" ? "sch" : "uni";
   const items = d.items || {};
   return [
-    ...S.filter((s) => s.g === grp || s.g === "all").map((s) => [{ text: `${items[s.id] ? "✅" : "▫️"} ${s.t} — ${fmt(s.p)}${UNIT[s.u]}`, callback_data: "sv:" + s.id }]),
+    ...S.filter((s) => s.g === grp || s.g === "all").map((s) => [{ text: `${items[s.id] ? "✅" : "▫️"} ${s.t} — ${s.min ? `${fmt(s.p * s.min)} за ${s.min} стор.` : fmt(s.p) + UNIT[s.u]}`, callback_data: "sv:" + s.id }]),
     [{ text: "Готово ➡️", callback_data: "sv:done" }],
   ];
 };
@@ -314,9 +320,9 @@ async function ask(chat: number, st: State, from: any) {
     case "confirm": {
       const c = calc(d);
       const t = `<b>Перевір заявку</b>\n\n👤 ${esc(d.name)} · ${esc(d.contact)}\n🎓 ${esc(d.level)} · ${esc(d.subject)}${d.topic ? "\n📌 " + esc(d.topic) : ""}\n📄 Обсяг: ${d.pages ? d.pages + " стор." : "уточнимо"}\n📅 Захист: ${dmy(d.defense)}\n🔬 Дослідження: ${esc(RESEARCH[d.research])}${d.rbase ? `\n   ${esc(d.rbase)}, ${dmy(d.rfrom)}–${dmy(d.rto)}` : ""}${d.program ? `\n🧮 Програма: ${esc(d.program)}` : ""}\n✅ Унікальність: ${esc(d.uniq || "за вимогами закладу")} (Plag)\n\n` +
-        c.lines.map((l) => `• ${esc(l.t)}${l.incl ? " — входить у супровід" : `${l.u === "page" ? ` × ${l.q} стор.` : l.u === "hr" ? ` × ${l.q} год` : ""} — ${fmt(l.line)}`}`).join("\n") +
+        c.lines.map((l) => `• ${esc(l.t)}${l.incl ? " — входить у супровід" : `${l.u === "page" ? ` × ${l.q} стор.` : l.u === "hr" ? ` × ${l.q} год` : l.u === "pc" ? ` × ${l.q} шт. (кількість уточнимо)` : ""} — ${fmt(l.line)}`}`).join("\n") +
         (c.pkg && d.research === "help" ? "\n• Допомога з дослідженням — входить у супровід" : "") +
-        ((d.items?.kurs || d.items?.dipl) ? "\n• Доповідь і презентація — 0 ₴ 🎁" : "") +
+        ((d.items?.kurs || d.items?.dipl || d.items?.mag) ? "\n• Доповідь і презентація — 0 ₴ 🎁" : "") +
         (c.k > 1 ? `\n⏱ Терміновість ×${String(c.k).replace(".", ",")}` : "") +
         `\n\n<b>Орієнтовно: ${c.pkg ? "від " : ""}${fmt(c.total)}</b>` +
         (c.pkg ? `\nУсе перелічене входить у супровід. Ціна розрахована на обсяг ${d.pages ? d.pages + " стор." : "за методичкою"}; якщо він згодом зросте на 10 і більше сторінок — доплата погоджується окремо. Рукописні правки керівника — 25 ₴/стор.` : "\nОстаточну суму консультант підтвердить після перегляду методички.");
@@ -515,7 +521,7 @@ async function onCallback(q: any) {
     d.items = d.items || {};
     if (v === "done") {
       if (!Object.keys(d.items).length) return send(chat, "Обери хоча б одну послугу 🙂");
-      await edit(chat, msgId, "Крок 2. Послуги: <b>" + Object.keys(d.items).map((id) => esc(byId[id].t)).join(", ") + "</b>");
+      await edit(chat, msgId, "Крок 2. Послуги: <b>" + Object.keys(d.items).filter((id) => byId[id]).map((id) => esc(byId[id].t)).join(", ") + "</b>");
       return advance(chat, st, from);
     }
     if (byId[v]) { if (d.items[v]) delete d.items[v]; else d.items[v] = DEF[byId[v].u]; }
@@ -547,7 +553,7 @@ async function onCallback(q: any) {
 // ---------- Події з бази ----------
 async function onDbEvent(ev: any) {
   const c = cfg(), o = ev.record || {}, old = ev.old_record || {};
-  const items = (Array.isArray(o.items) ? o.items : []).map((i: any) => i.t + (i.u === "page" ? ` × ${i.q} стор.` : i.u === "hr" ? ` × ${i.q} год` : "")).join("\n• ");
+  const items = (Array.isArray(o.items) ? o.items : []).map((i: any) => i.t + (i.u === "page" ? ` × ${i.q} стор.` : i.u === "hr" ? ` × ${i.q} год` : i.u === "pc" ? ` × ${i.q} шт.` : "")).join("\n• ");
   if (ev.type === "INSERT" && c.admin) {
     const kb: Kb | undefined = c.site ? [[{ text: "Відкрити адмінку", url: c.site + "/admin.html" }]] : undefined;
     await send(c.admin, `🆕 <b>Нова заявка №${esc(o.no)}</b> · ${o.source === "telegram" ? "з Telegram" : o.source === "manual" ? `додано вручну${o.channel ? " (" + esc(o.channel) + ")" : ""}` : "з сайту"}\n\n👤 ${esc(o.name)} · ${esc(o.contact)}\n🎓 ${esc(o.level || "")} · ${esc(o.subject || "")}${o.topic ? "\n📌 " + esc(o.topic) : ""}\n📅 Захист: ${dmy(o.defense)}\n🔬 Дослідження: ${esc(o.research || "—")}\n✅ Унікальність: ${esc(o.uniq || "за вимогами")}\n\n• ${esc(items)}\n\n<b>${fmt(o.total)}</b>`, kb);

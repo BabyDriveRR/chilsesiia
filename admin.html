@@ -690,6 +690,8 @@ function openOrder(id){
   $("dExSave").onclick = async ()=>{ if(await DB.update(o.id,exPatch())){ toast("Збережено"); refreshAll(); openOrder(o.id); flash("svEx"); } };
   if($("dApprove")) $("dApprove").onclick = async ()=>{ const patch={...exPatch(), approved:true, approved_at:new Date().toISOString()};
     if(!patch.deadline){ toast("Спершу вкажи дедлайн здачі"); return; }
+    const exNow = patch.executor_id!==undefined ? patch.executor_id : o.executor_id;
+    if(!(patch.executor_pay>0) && !(o.executor_pay>0) && exNow!==ME.id && !(exNow && STAFF.find(x=>x.id===exNow)?.role==="owner")) patch.executor_pay = execPayDefault(o);
     if(await DB.update(o.id,patch)){ toast(patch.executor_id||o.executor_id?"Затверджено, виконавця призначено":"Відправлено виконавцям у Telegram"); refreshAll(); openOrder(o.id); } };
   if($("dTakeMe")) $("dTakeMe").onclick = async ()=>{ const patch={ executor_id:ME.id, taken_at:new Date().toISOString(), taken_via:"self", approved:true, approved_at:o.approved_at||new Date().toISOString(), deadline:$("dDl").value||deadlineOf(o) };
     if(isOwner()) patch.executor_pay = 0;

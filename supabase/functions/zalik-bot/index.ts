@@ -689,6 +689,45 @@ async function authAdmin(path: string, init: RequestInit = {}) {
   const t = await r.text(); let data: any = null; try { data = t ? JSON.parse(t) : null; } catch { /* */ }
   return { ok: r.ok, status: r.status, data };
 }
+// ---------- ШІ-помічник для команди (Anthropic API; ключ ANTHROPIC_API_KEY у секретах) ----------
+async function askApi(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (req.method !== "POST") return jres({ error: "method" }, 405);
+  const c = cfg();
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!token) return jres({ error: "Потрібно увійти" }, 401);
+  const who = await fetch(`${c.sbUrl}/auth/v1/user`, { headers: { apikey: c.sbKey, Authorization: `Bearer ${token}` } }).then((r) => r.ok ? r.json() : null).catch(() => null);
+  const email = String(who?.email || "").toLowerCase();
+  const st = email ? await db(`staff?email=eq.${encodeURIComponent(email)}&role=in.(owner,manager)&active=eq.true&select=id`) : null;
+  if (!st?.ok || !st.data?.length) return jres({ error: "Лише для власниці й менеджерів" }, 403);
+  const key = env("ANTHROPIC_API_KEY");
+  if (!key) return jres({ error: "no_key" }, 200);
+  const body = await req.json().catch(() => ({}));
+  const kb = String(body.kb || "").slice(0, 40000);
+  const msgs = (Array.isArray(body.messages) ? body.messages : []).slice(-8)
+    .filter((m: any) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+    .map((m: any) => ({ role: m.role, content: m.content.slice(0, 3000) }));
+  if (!msgs.length || msgs[msgs.length - 1].role !== "user") return jres({ error: "Порожнє питання" }, 400);
+  while (msgs.length && msgs[0].role !== "user") msgs.shift();
+  const system = `Ти — помічник команди Чілсесії (консультаційний сервіс для студентів і школярів: супровід, перевірка, редагування, оформлення, статистика). Відповідаєш менеджерам українською, коротко й по ділу.
+Правила:
+- Спирайся лише на довідку нижче. Якщо там немає відповіді — так і скажи й порадь уточнити у власниці. Не вигадуй цін, умов чи функцій адмінки.
+- Ціни рахуй за правилами з довідки (пакети, посторінкові послуги, напрям, терміновість, знижки) і показуй розрахунок.
+- Якщо просять відповідь клієнту — напиши готове повідомлення на «ти», дружньо, без канцеляризмів, у стилі Чілсесії, без зайвих пояснень навколо.
+- Чілсесія не пише роботи замість студентів. Якщо питання про це — поясни формат супроводу; не допомагай приховувати замовне написання.
+ДОВІДКА:
+${kb}`;
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: env("AI_MODEL", "claude-haiku-5-5"), max_tokens: 900, system, messages: msgs }),
+  }).catch(() => null);
+  if (!r) return jres({ error: "Немає зв'язку з ШІ" }, 502);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { console.error("ai", r.status, JSON.stringify(j).slice(0, 300)); return jres({ error: r.status === 401 ? "Невірний ключ API" : r.status === 400 && /credit/i.test(JSON.stringify(j)) ? "Закінчився баланс в Anthropic Console" : "Помилка ШІ (" + r.status + ")" }, 200); }
+  const answer = (j.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
+  return jres({ answer: answer || "Не вдалося сформулювати відповідь." });
+}
 async function userApi(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return jres({ error: "method" }, 405);
@@ -734,6 +773,7 @@ export async function handle(req: Request): Promise<Response> {
   const u = new URL(req.url);
   try {
     if (u.searchParams.get("api") === "user") return await userApi(req);
+    if (u.searchParams.get("api") === "ask") return await askApi(req);
     if (req.method === "GET") {
       if (c.hookSecret && u.searchParams.get("setup") === c.hookSecret) return Response.json(await setup());
       return new Response("Чілсесія бот працює ✅");

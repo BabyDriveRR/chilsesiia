@@ -195,6 +195,23 @@ input::placeholder,textarea::placeholder{color:#5e5e66}
 @media(max-width:560px){.pay{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}.qr{width:min(260px,100%);height:auto;aspect-ratio:1}}
 /* status */
 .find{display:flex;gap:10px;margin-top:24px;max-width:520px}
+.cab{margin-top:22px}
+.cab .login{display:grid;gap:10px;max-width:460px}
+.cab .row2{display:flex;gap:10px}
+.cab .row2 input{flex:1}
+.cabw{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:20px;align-items:start;margin-top:16px}
+@media(max-width:860px){.cabw{grid-template-columns:1fr}}
+.chatbox{display:flex;flex-direction:column;gap:8px;max-height:420px;min-height:120px;overflow-y:auto;padding:4px 2px 8px;margin:12px 0}
+.bub{max-width:85%;padding:10px 14px;border-radius:18px;background:var(--s2);font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.bub.me{align-self:flex-end;background:var(--tint)}
+.bub .mt{display:block;font-size:12px;color:var(--mut);margin-top:4px;white-space:normal}
+.bub .fl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.bub .fl button{border:0;background:var(--s3,var(--bg));color:var(--ink);border-radius:10px;padding:6px 10px;font:600 13px Manrope,sans-serif;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cform{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:end}
+.cform textarea{min-height:48px;height:48px}
+.clip{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:var(--s2);cursor:pointer;font-size:19px}
+.clip input{display:none}
+.mine button .nb{display:inline-flex;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--acc);color:#fff;font-size:12px;font-weight:800;align-items:center;justify-content:center;margin-left:6px}
 .find input{flex:1}
 .track{margin-top:24px;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:20px;align-items:start}
 .steps{position:relative;display:grid;gap:0}
@@ -349,7 +366,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
 <header><div class="wrap nav">
   <a class="logo" href="#home"><img data-stk="head" alt="">чілсесія</a>
   <nav class="links" aria-label="Розділи">
-    <a href="#home">Головна</a><a href="#services">Послуги</a><a href="#status">Мій статус</a><a href="#resources">Корисне</a>
+    <a href="#home">Головна</a><a href="#services">Послуги</a><a href="#status">Кабінет</a><a href="#resources">Корисне</a>
   </nav>
   <button class="themebtn" type="button" id="themeBtn" aria-label="Кольори сайту" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.6-1.3-.6-2.1 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg></button>
   <a class="btn acc sm cartbtn" href="#order">Замовлення<span class="badge cnt"></span></a>
@@ -533,7 +550,11 @@ html[data-mode=light] .ph{color:#b25e00!important}
             </div>
           </div>
           <div><label for="name">Ім'я *</label><input id="name" required autocomplete="given-name"></div>
-          <div><label for="contact">Telegram або телефон *</label><input id="contact" required placeholder="@username або +380…"></div>
+          <div class="full"><label>Де тобі зручно спілкуватися з менеджером? *</label>
+            <div class="seg" id="cpref" role="group" aria-label="Спосіб зв'язку"><button type="button" data-v="site" aria-pressed="true">💬 Чат на сайті</button><button type="button" data-v="telegram" aria-pressed="false">✈️ Telegram</button></div>
+            <p class="small" id="cprefHint" style="margin-top:6px">Листування і файли — у твоєму кабінеті на сайті. Вхід за кодом на пошту, без пароля. Ми не телефонуємо.</p></div>
+          <div id="emailBox"><label for="email">Пошта *</label><input id="email" type="email" autocomplete="email" placeholder="name@gmail.com"></div>
+          <div id="tgBox" hidden><label for="contact">Нік у Telegram *</label><input id="contact" placeholder="@username" autocomplete="off"></div>
           <div class="full"><label for="msg">Що вже є і з чим складно</label><textarea id="msg" placeholder="Напр.: написав теорію, не розумію, як зробити аналіз; викладач вимагає 40 джерел…"></textarea></div>
           <label class="file full"><input type="file" id="file" multiple><span id="fileTxt">📎 Методичка, план або твої чернетки (необов'язково)</span></label>
           <div class="full"><label for="ref">Промокод друга</label><input id="ref" placeholder="Напр., ZL-7K2Q" autocapitalize="characters"></div>
@@ -570,14 +591,28 @@ html[data-mode=light] .ph{color:#b25e00!important}
     </div>
     <p class="demo" id="demo" hidden>Демо-реквізити: замініть їх у налаштуваннях PAY на початку скрипта.</p>
     <div class="req" id="req"></div>
-    <div class="cta" style="justify-content:center;margin-top:18px"><a class="btn acc" id="tgBtn" href="#" target="_blank" rel="noopener" hidden>🔔 Статус у Telegram</a><a class="btn ghost" href="https://t.me/chilsesiia" target="_blank" rel="noopener">Написати менеджеру</a><a class="btn ghost" href="#status">Відстежити статус</a><button class="btn" id="again" type="button">Нове замовлення</button></div>
+    <div class="cta" style="justify-content:center;margin-top:18px"><a class="btn acc" id="cabBtn" href="#status" hidden>💬 Відкрити кабінет і чат</a><a class="btn acc" id="tgBtn" href="#" target="_blank" rel="noopener" hidden>🔔 Чат і статус у Telegram</a><a class="btn ghost" href="https://t.me/chilsesiia" target="_blank" rel="noopener">Написати менеджеру</a><a class="btn ghost" href="#status">Відстежити статус</a><button class="btn" id="again" type="button">Нове замовлення</button></div>
   </div>
 </div></section>
 
 <!-- ============ СТАТУС ============ -->
 <section data-view="status"><div class="wrap band">
-  <h2 class="h2stk"><img class="stk" data-stk="stats" alt="">Мій статус</h2>
-  <p class="lead">Введи номер заявки — побачиш, на якому етапі твій супровід.</p>
+  <h2 class="h2stk"><img class="stk" data-stk="stats" alt="">Кабінет</h2>
+  <p class="lead">Твої заявки, етапи й чат з менеджером — тут можна писати й надсилати файли.</p>
+  <div class="panel cab" id="cab">
+    <div id="cabOut">
+      <h3>Увійти в кабінет</h3>
+      <p class="small" style="margin:4px 0 14px">Вкажи пошту, яку писав(-ла) у заявці, — надішлемо код для входу. Пароль не потрібен.</p>
+      <form class="login" id="otpF"><div class="row2"><input id="otpEmail" type="email" required autocomplete="email" placeholder="name@gmail.com" aria-label="Пошта"><button class="btn acc" type="submit" id="otpSend">Отримати код</button></div></form>
+      <form class="login" id="otpV" hidden style="margin-top:10px"><div class="row2"><input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Код із листа" aria-label="Код"><button class="btn acc" type="submit">Увійти</button></div><p class="small">Лист може прийти за хвилину. Перевір і «Спам».</p></form>
+      <p class="err" id="otpErr" role="alert"></p>
+    </div>
+    <div id="cabIn" hidden>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><h3 style="margin:0">Мої заявки</h3><span class="small">Ти увійшов(-ла) як <b id="cabEmail"></b> · <a href="#" id="cabOutBtn">Вийти</a></span></div>
+      <div class="cabw"><div class="mine" id="cabList"></div><div id="cabChat"></div></div>
+    </div>
+  </div>
+  <h3 style="margin-top:34px">Або знайди заявку за номером</h3>
   <form class="find" id="findF"><input id="findIn" inputmode="numeric" placeholder="Номер, напр. 24817" aria-label="Номер заявки"><button class="btn acc" type="submit">Знайти</button></form>
   <p class="err" id="findErr" role="alert"></p>
   <div class="track">
@@ -629,7 +664,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
   <a href="#home">ICON:home<span>Головна</span></a>
   <a href="#services">ICON:grid<span>Послуги</span></a>
   <a href="#order" class="plus"><span class="pl">ICON:plus</span><span>Замовити</span><span class="badge cnt"></span></a>
-  <a href="#status">ICON:track<span>Статус</span></a>
+  <a href="#status">ICON:track<span>Кабінет</span></a>
   <a href="#resources">ICON:book<span>Корисне</span></a>
 </nav>
 
@@ -810,7 +845,7 @@ function route(){
   document.querySelectorAll("[data-view]").forEach(s=>s.classList.toggle("on", s.dataset.view===v));
   document.querySelectorAll(".links a,.tabs a").forEach(a=>{ if(a.getAttribute("href")==="#"+v) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   window.scrollTo(0,0);
-  if(v==="status") renderMine();
+  if(v==="status"){ renderMine(); cabOpen(); }
 }
 window.addEventListener("hashchange", route);
 
@@ -892,7 +927,15 @@ $("cart").addEventListener("change",e=>{ const i=e.target.closest("input[data-id
 $("addBtn").addEventListener("click",()=>{ const id=$("addSel").value; if(id){ cart[id]=qOf(byId[id], byId[id].u==="page"&&+$("pages").value ? Math.min(500,+$("pages").value) : (byId[id].min||DEF[byId[id].u])); saveCart(); renderServices(); } });
 ["date","ref"].forEach(id=>$(id).addEventListener("input",renderCart));
 document.querySelectorAll("#lvl button").forEach(b=>b.addEventListener("click",()=>document.querySelectorAll("#lvl button").forEach(x=>x.setAttribute("aria-pressed",x===b))));
-$("file").addEventListener("change",e=>{ const n=e.target.files.length; $("fileTxt").textContent = n ? "📎 Обрано файлів: "+n+" — надішли їх консультанту в Telegram" : "📎 Методичка, план або твої чернетки (необов'язково)"; });
+/* ---------- Спосіб зв'язку ---------- */
+const cpref = () => document.querySelector("#cpref [aria-pressed=true]").dataset.v;
+function syncPref(){ const site = cpref()==="site";
+  $("emailBox").hidden = !site; $("tgBox").hidden = site; $("email").required = site; $("contact").required = !site;
+  $("contact").pattern = site ? "" : "@?[A-Za-z0-9_]{5,32}";
+  $("cprefHint").textContent = site ? "Листування і файли — у твоєму кабінеті на сайті. Вхід за кодом на пошту, без пароля. Ми не телефонуємо." : "Менеджер напише тобі в Telegram. Після заявки підключи нашого бота — там буде статус і чат. Ми не телефонуємо."; }
+document.querySelectorAll("#cpref button").forEach(b=>b.addEventListener("click",()=>{ document.querySelectorAll("#cpref button").forEach(x=>x.setAttribute("aria-pressed",x===b)); syncPref(); }));
+syncPref();
+$("file").addEventListener("change",e=>{ const n=e.target.files.length; $("fileTxt").textContent = n ? "📎 Обрано файлів: "+n+" — після заявки надішли їх у чаті кабінету або в Telegram" : "📎 Методичка, план або твої чернетки (необов'язково)"; });
 
 /* ---------- Дослідження ---------- */
 const rsVal = () => document.querySelector('#rs input:checked').value;
@@ -953,11 +996,11 @@ const newNo = () => String(100000 + Math.floor(Math.random()*900000));
 
 $("f").addEventListener("submit", async e=>{
   e.preventDefault();
-  const req = ["subj","date",...(rsVal()!=="none"?["rsBase","rsFrom","rsTo"]:[]),"name","contact","agree"];
+  const req = ["subj","date",...(rsVal()!=="none"?["rsBase","rsFrom","rsTo"]:[]),"name",cpref()==="site"?"email":"contact","agree"];
   req.forEach(id=>$(id).classList.add("touched"));
   const bad = req.find(id=>!$(id).checkValidity());
   if(!Object.keys(cart).length){ $("err").textContent="Додай хоча б одну послугу."; return; }
-  if(bad){ $("err").textContent = bad==="agree"?"Познач згоду з договором і політикою конфіденційності.":bad==="rsTo"&&$("rsTo").value?"Дата завершення дослідження не може бути раніше за дату початку.":bad.startsWith("rs")?"Вкажи базу і дати проведення дослідження.":"Заповни обов'язкові поля (*)."; $(bad).focus(); return; }
+  if(bad){ $("err").textContent = bad==="agree"?"Познач згоду з договором і політикою конфіденційності.":bad==="rsTo"&&$("rsTo").value?"Дата завершення дослідження не може бути раніше за дату початку.":bad.startsWith("rs")?"Вкажи базу і дати проведення дослідження.":bad==="contact"?"Вкажи нік у Telegram, напр. @username.":bad==="email"&&$("email").value?"Перевір адресу пошти.":"Заповни обов'язкові поля (*)."; $(bad).focus(); return; }
   if(rsVal()!=="none" && $("rsTo").value < $("rsFrom").value){ $("err").textContent="Дата завершення дослідження не може бути раніше за дату початку."; $("rsTo").focus(); return; }
   $("err").textContent = "";
   let no = newNo();
@@ -965,7 +1008,7 @@ $("f").addEventListener("submit", async e=>{
   const items = Object.keys(cart).map(id=>({t:byId[id].t,q:qOf(byId[id],cart[id]),u:byId[id].u,p:pkg&&INCL.includes(id)?0:byId[id].p}));
   const rt = pkg ? 0 : toolsHrs(); if(rt && !cart.calc) items.push({t:byId.calc.t+" (дослідження)",q:rt,u:"hr",p:byId.calc.p});
   const data = { type:"order", no, level:document.querySelector("#lvl [aria-pressed=true]").dataset.v, subject:$("subj").value.trim(), topic:$("topic").value.trim(),
-    defense:$("date").value, name:$("name").value.trim(), contact:$("contact").value.trim(), message:$("msg").value.trim(), promo:$("ref").value.trim().toUpperCase(),
+    defense:$("date").value, name:$("name").value.trim(), contact: cpref()==="site" ? $("email").value.trim().toLowerCase() : "@"+$("contact").value.trim().replace(/^@/,""), message:$("msg").value.trim(), promo:$("ref").value.trim().toUpperCase(),
     items:items.map(i=>i.t+(i.u==="fix"?"":" × "+i.q)).join("; "), total,
     research: {none:"немає",self:"проводить сам, без допомоги",help:"проводить сам, потрібна допомога з інструментами"}[rsVal()],
     researchBase: rsVal()!=="none"?$("rsBase").value.trim():"", researchDates: rsVal()!=="none"?$("rsFrom").value+" — "+$("rsTo").value:"",
@@ -975,13 +1018,16 @@ $("f").addEventListener("submit", async e=>{
   const code = newCode();
   const rv = rsVal(), row = { level:data.level, subject:data.subject, topic:data.topic, defense:data.defense||null, name:data.name, contact:data.contact,
     message:data.message, promo:data.promo, items, total, research:data.research, research_base:data.researchBase||null,
-    research_from: rv!=="none"?$("rsFrom").value:null, research_to: rv!=="none"?$("rsTo").value:null, research_help:data.researchHelp||null, uniq:data.uniq||null, uniq_system:"Plag", ready:data.ready, program:data.program, pages: parseInt($("pages").value,10)||null, link_code: code };
+    research_from: rv!=="none"?$("rsFrom").value:null, research_to: rv!=="none"?$("rsTo").value:null, research_help:data.researchHelp||null, uniq:data.uniq||null, uniq_system:"Plag", ready:data.ready, program:data.program, pages: parseInt($("pages").value,10)||null, link_code: code,
+    contact_pref: cpref(), client_email: cpref()==="site" ? $("email").value.trim().toLowerCase() : null };
   const sentNo = await send(data, row);
   $("send").disabled = false; $("send").textContent = "Надіслати заявку";
   if(sentNo) no = sentNo;
   if(!sentNo){ $("err").textContent = "Не вдалося надіслати. Напиши нам у Telegram "+LEGAL.telegram+" (t.me/chilsesiia)"; return; }
   cur = { no, total, created: Date.now(), items: items.map(i=>i.t), stage: 0, subject: data.subject, code };
-  const tl = tgLink(no, code); $("tgBtn").hidden = !tl; if(tl) $("tgBtn").href = tl;
+  const tl = tgLink(no, code), viaSite = row.contact_pref==="site";
+  $("tgBtn").hidden = !tl || viaSite; if(tl) $("tgBtn").href = tl; $("cabBtn").hidden = !viaSite;
+  if(viaSite){ store.set("cabEmail", row.client_email); if($("otpEmail")) $("otpEmail").value = row.client_email; }
   const mine = store.get("orders",[]); mine.unshift(cur); store.set("orders",mine.slice(0,20));
   $("oNum").textContent = "№"+no;
   setPay(total>0?0.5:1);
@@ -1018,6 +1064,96 @@ async function showTrack(no){
 }
 $("mine").addEventListener("click",e=>{ const b=e.target.closest("[data-no]"); if(b){ $("findIn").value=b.dataset.no; showTrack(b.dataset.no); } });
 $("findF").addEventListener("submit",e=>{ e.preventDefault(); const v=$("findIn").value.replace(/\D/g,""); if(v) showTrack(v); });
+
+/* ---------- Кабінет: вхід за кодом на пошту, заявки, чат із файлами ---------- */
+let sbc = null, cabOrders = [], cabSel = null, cabMsgs = [], cabCh = null;
+const safeName = n => String(n||"file").replace(/[^\p{L}\p{N}._-]+/gu,"_").slice(-80) || "file";
+const tShort = d => { const x=new Date(d), t=new Date(); return x.toDateString()===t.toDateString() ? x.toLocaleTimeString("uk-UA",{hour:"2-digit",minute:"2-digit"}) : x.toLocaleString("uk-UA",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}); };
+async function sbClient(){
+  if(sbc || !SB_ON) return sbc;
+  if(!window.supabase) await new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"; sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); });
+  sbc = window.supabase.createClient(SUPABASE.url, SUPABASE.anonKey, { auth: { storageKey: "chs-client", persistSession: true } });
+  return sbc;
+}
+async function cabOpen(){
+  if(!SB_ON){ $("cab").hidden = true; return; }
+  if(!$("otpEmail").value) $("otpEmail").value = store.get("cabEmail","") || "";
+  try{ await sbClient(); }catch(_){ $("otpErr").textContent = "Не вдалося підключитися. Перевір інтернет."; return; }
+  const { data } = await sbc.auth.getSession();
+  if(data.session) return cabIn(data.session);
+  $("cabOut").hidden = false; $("cabIn").hidden = true;
+}
+$("otpF").addEventListener("submit", async e=>{ e.preventDefault(); $("otpErr").textContent="";
+  const email = $("otpEmail").value.trim().toLowerCase(); if(!email) return;
+  $("otpSend").disabled = true;
+  const { error } = await sbc.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  $("otpSend").disabled = false;
+  if(error){ $("otpErr").textContent = /rate|seconds/i.test(error.message) ? "Забагато спроб. Зачекай хвилину й спробуй ще раз." : "Не вдалося надіслати код. Перевір пошту й спробуй ще раз."; return; }
+  store.set("cabEmail", email); $("otpV").hidden = false; $("otpCode").focus(); toast("Код надіслано на "+email);
+});
+$("otpV").addEventListener("submit", async e=>{ e.preventDefault(); $("otpErr").textContent="";
+  const token = $("otpCode").value.replace(/\D/g,""); if(!token) return;
+  const { data, error } = await sbc.auth.verifyOtp({ email: $("otpEmail").value.trim().toLowerCase(), token, type: "email" });
+  if(error || !data.session){ $("otpErr").textContent = "Код не підходить або застарів. Отримай новий."; return; }
+  $("otpCode").value = ""; $("otpV").hidden = true; cabIn(data.session);
+});
+$("cabOutBtn").addEventListener("click", async e=>{ e.preventDefault(); if(cabCh){ sbc.removeChannel(cabCh); cabCh=null; } await sbc.auth.signOut(); cabSel=null; $("cabIn").hidden = true; $("cabOut").hidden = false; });
+async function cabIn(session){
+  $("cabOut").hidden = true; $("cabIn").hidden = false; $("cabEmail").textContent = session.user.email || "";
+  // підтягнути заявки: за підтвердженою поштою і ті, що надіслані з цього пристрою
+  await sbc.rpc("claim_by_email");
+  for(const o of store.get("orders",[])) if(o.code) await sbc.rpc("claim_order",{ p_no:o.no, p_code:o.code });
+  await cabLoad();
+  if(!cabSel && cabOrders.length) cabPick(cabOrders[0].id);
+  if(!cabCh) cabCh = sbc.channel("my-msgs").on("postgres_changes",{ event:"INSERT", schema:"public", table:"messages" }, p=>cabNew(p.new)).subscribe();
+}
+async function cabLoad(){
+  const { data, error } = await sbc.rpc("my_orders"); cabOrders = error ? [] : (data||[]).filter(o=>!o.archived);
+  $("cabList").innerHTML = cabOrders.length ? cabOrders.map(o=>`<button type="button" data-cab="${esc(o.id)}" aria-current="${o.id===cabSel}" style="${o.id===cabSel?"outline:2px solid var(--acc)":""}"><span>№${esc(o.no)}${o.unread_client>0?`<span class="nb">${o.unread_client}</span>`:""}<br><small>${esc(STAGES[o.status]?STAGES[o.status][0]:"")}${o.subject?" · "+esc(o.subject):""}</small></span><small>${new Date(o.created_at).toLocaleDateString("uk-UA")}</small></button>`).join("")
+    : `<div class="empty">Заявок на цю пошту поки немає. <a href="#order">Оформи заявку</a> з цією поштою — і вона з'явиться тут.</div>`;
+  if(!cabOrders.length) $("cabChat").innerHTML = "";
+}
+$("cabList").addEventListener("click",e=>{ const b=e.target.closest("[data-cab]"); if(b) cabPick(b.dataset.cab); });
+async function cabPick(id){
+  cabSel = id; const o = cabOrders.find(x=>x.id===id); if(!o) return;
+  const rest = Math.max(0,(o.total||0)-(o.paid1||0)-(o.paid2||0));
+  $("cabChat").innerHTML = `<div class="panel" style="background:var(--s2)"><h3>Заявка №${esc(o.no)}</h3>
+    <p class="small" style="margin-top:4px">Етап: <b>${esc(STAGES[o.status]?STAGES[o.status][0]:"")}</b> (${o.status+1} з ${STAGES.length})${o.total?` · вартість ${fmt(o.total)}${rest>0?`, залишок ${fmt(rest)}`:", оплачено"}`:""}</p>
+    <div class="chatbox" id="cbox"><p class="small">Завантаження…</p></div>
+    <form class="cform" id="cF"><textarea id="cT" maxlength="4000" placeholder="Напиши менеджеру…" aria-label="Повідомлення"></textarea>
+      <label class="clip" title="Додати файли">📎<input type="file" id="cFiles" multiple></label><button class="btn acc" type="submit" style="min-height:48px">➤</button></form>
+    <p class="small" id="cFl" style="margin-top:6px">Можна надсилати методичку, чернетки, фото зауважень — до 20 МБ кожен файл.</p></div>`;
+  await cabLoad();
+  const { data } = await sbc.from("messages").select("*").eq("order_id",id).order("created_at").limit(500);
+  if(cabSel!==id) return;
+  cabMsgs = data||[]; cabDraw();
+  if(o.unread_client>0){ await sbc.rpc("client_read",{ p:id }); o.unread_client = 0; cabLoad(); }
+  $("cFiles").onchange = ()=>{ const fs=[...$("cFiles").files]; $("cFl").textContent = fs.length ? "📎 "+fs.map(f=>f.name).join(", ") : "Можна надсилати методичку, чернетки, фото зауважень — до 20 МБ кожен файл."; };
+  $("cbox").onclick = async e=>{ const b=e.target.closest("[data-file]"); if(!b) return; const { data:u, error } = await sbc.storage.from("chat").createSignedUrl(b.dataset.file, 600); if(error){ toast("Файл недоступний"); return; } window.open(u.signedUrl,"_blank","noopener"); };
+  $("cF").onsubmit = async e=>{ e.preventDefault(); const t=$("cT").value.trim(), fs=[...$("cFiles").files]; if(!t && !fs.length) return;
+    const btn = e.submitter; if(btn) btn.disabled = true;
+    const files = [];
+    for(const f of fs){ if(f.size>20*1024*1024){ toast(f.name+": більше 20 МБ"); continue; }
+      const path = `${id}/${Math.random().toString(36).slice(2,10)}-${safeName(f.name)}`;
+      const { error } = await sbc.storage.from("chat").upload(path, f, { contentType: f.type||"application/octet-stream" });
+      if(error){ toast("Не вдалося завантажити "+f.name); continue; } files.push({ path, name: safeName(f.name), size: f.size }); }
+    if(!t && !files.length){ if(btn) btn.disabled=false; return; }
+    const { data:m, error } = await sbc.from("messages").insert({ order_id:id, sender:"client", via:"site", body:t||null, files }).select().single();
+    if(btn) btn.disabled = false;
+    if(error){ toast("Не надіслано. Спробуй ще раз."); return; }
+    $("cT").value=""; $("cFiles").value=""; $("cFl").textContent="✅ Надіслано. Менеджер відповість тут (зазвичай протягом 15 хвилин, 9:00–22:00).";
+    if(!cabMsgs.some(x=>x.id===m.id)) cabMsgs.push(m); cabDraw(); };
+}
+function cabDraw(){
+  const b = $("cbox"); if(!b) return;
+  b.innerHTML = cabMsgs.length ? cabMsgs.map(m=>`<div class="bub ${m.sender==="client"?"me":""}">${m.body?esc(m.body):""}${(m.files||[]).length?`<span class="fl">${m.files.map(f=>`<button type="button" data-file="${esc(f.path)}">📎 ${esc(f.name)}</button>`).join("")}</span>`:""}<span class="mt">${m.sender==="client"?"Ти":"Менеджер Чілсесії"} · ${tShort(m.created_at)}</span></div>`).join("")
+    : `<p class="small">Тут буде ваше листування з менеджером. Напиши, з чим потрібна допомога, або надішли методичку 👇</p>`;
+  b.scrollTop = b.scrollHeight;
+}
+async function cabNew(m){
+  if(m.order_id===cabSel){ if(!cabMsgs.some(x=>x.id===m.id)){ cabMsgs.push(m); cabDraw(); } if(m.sender==="staff") await sbc.rpc("client_read",{ p:m.order_id }); }
+  else if(m.sender==="staff"){ toast("💬 Нове повідомлення від менеджера"); cabLoad(); }
+}
 
 /* ---------- Чекліст ---------- */
 const CL = ["Робота погоджена з науковим керівником","Перевірено вимоги методички до обсягу","Зміст відповідає заголовкам у тексті","Усі таблиці й рисунки пронумеровані та мають підписи","Список джерел оформлено за ДСТУ 8302:2015","На кожне джерело є посилання в тексті","Пройдено перевірку на унікальність","Роботу роздруковано і зшито (якщо вимагають)","Отримано відгук керівника і рецензію","Доповідь на 5–7 хвилин написана","Презентація готова (10–12 слайдів)","Захист відрепетирувано вголос із таймером"];

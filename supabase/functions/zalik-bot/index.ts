@@ -128,6 +128,68 @@ async function ordersOfChat(chat: number) {
   const r = await db(`orders?tg_chat_id=eq.${chat}&archived=eq.false&select=${ORDER_COLS}&order=created_at.desc&limit=5`);
   return r.ok ? r.data : [];
 }
+// ---------- Чат заявки (повідомлення клієнта і команди, файли в сховищі chat) ----------
+const safeName = (n: string) => String(n || "file").replace(/[^\p{L}\p{N}._-]+/gu, "_").slice(-80) || "file";
+async function storeTgFile(orderId: string, fileId: string, name: string) {
+  const c = cfg();
+  const f = await tg("getFile", { file_id: fileId });
+  const fp = f?.result?.file_path; if (!fp) return null;
+  const bin = await fetch(`https://api.telegram.org/file/bot${c.token}/${fp}`);
+  if (!bin.ok) return null;
+  const buf = new Uint8Array(await bin.arrayBuffer());
+  const nm = safeName(name || fp.split("/").pop() || "file");
+  const path = `${orderId}/${crypto.randomUUID().slice(0, 8)}-${nm}`;
+  const up = await fetch(`${c.sbUrl}/storage/v1/object/chat/${encodeURI(path)}`, {
+    method: "POST", headers: { apikey: c.sbKey, Authorization: `Bearer ${c.sbKey}`, "Content-Type": bin.headers.get("content-type") || "application/octet-stream" }, body: buf,
+  });
+  if (!up.ok) { console.error("storage", up.status, (await up.text()).slice(0, 200)); return null; }
+  return { path, name: nm, size: buf.length };
+}
+// вільне повідомлення клієнта, у якого є заявка → у чат заявки (адмінка і сповіщення команді)
+async function clientToChat(chat: number, m: any, text: string): Promise<boolean> {
+  const list = await ordersOfChat(chat);
+  if (!list?.length) return false;
+  const o = list.find((x: any) => x.status < 7) || list[0];
+  const files: any[] = [];
+  const doc = m.document, ph = Array.isArray(m.photo) && m.photo.length ? m.photo[m.photo.length - 1] : null;
+  if (doc || ph) {
+    if ((doc?.file_size || ph?.file_size || 0) > 20 * 1024 * 1024) { await send(chat, "Файл завеликий для Telegram-бота (до 20 МБ). Надішли менший або посилання на Google Диск."); return true; }
+    const f = await storeTgFile(o.id, doc ? doc.file_id : ph.file_id, doc ? doc.file_name : `photo-${Date.now()}.jpg`);
+    if (f) files.push(f);
+  }
+  const body = (text || m.caption || "").trim().slice(0, 4000) || null;
+  if (!body && !files.length) { await send(chat, "Поки можу передати текст, документи й фото 🙂"); return true; }
+  const r = await db("messages", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ order_id: o.id, sender: "client", via: "telegram", body, files }) });
+  await send(chat, r.ok ? `✅ Передано менеджеру (заявка №${esc(o.no)}). Відповідь прийде сюди.` : "😔 Не вдалося передати. Спробуй ще раз трохи згодом.");
+  return true;
+}
+async function onChatMessage(msg: any) {
+  const c = cfg();
+  if (!UUID.test(String(msg.order_id || ""))) return;
+  const r = await db(`orders?id=eq.${msg.order_id}&select=id,no,name,tg_chat_id,contact_pref,client_user_id`);
+  const o = r.ok && r.data?.[0]; if (!o) return;
+  const files: any[] = Array.isArray(msg.files) ? msg.files : [];
+  const fl = files.length ? `\n📎 ${files.map((f) => esc(f.name || "файл")).join(", ")}` : "";
+  if (msg.sender === "client") {
+    const link = c.site ? `${c.site}/admin.html#o=${o.id}` : "";
+    const kb: Kb | undefined = link ? [[{ text: "Відкрити чат", url: link }]] : undefined;
+    const txt = `💬 <b>Нове повідомлення · №${esc(o.no)}</b>\n👤 ${esc(o.name || "Клієнт")} · ${msg.via === "telegram" ? "з Telegram" : "з сайту"}\n\n${esc(String(msg.body || "").slice(0, 1500))}${fl}`;
+    for (const ch of await adminChats()) await send(ch, txt, kb);
+    return;
+  }
+  if (msg.sender === "staff" && o.tg_chat_id) {
+    if (msg.body) await send(o.tg_chat_id, `💬 <b>Менеджер Чілсесії</b> · заявка №${esc(o.no)}\n\n${esc(msg.body)}\n\n<i>Відповісти можна прямо тут.</i>`);
+    for (const f of files.slice(0, 10)) {
+      const d = await fetch(`${c.sbUrl}/storage/v1/object/chat/${encodeURI(f.path)}`, { headers: { apikey: c.sbKey, Authorization: `Bearer ${c.sbKey}` } });
+      if (!d.ok) continue;
+      const fd = new FormData();
+      fd.append("chat_id", String(o.tg_chat_id));
+      fd.append("document", new Blob([await d.arrayBuffer()]), f.name || "file");
+      if (!msg.body) fd.append("caption", `Від менеджера · заявка №${o.no}`);
+      await fetch(`https://api.telegram.org/bot${c.token}/sendDocument`, { method: "POST", body: fd });
+    }
+  }
+}
 const linkChat = (id: string, chat: number) => db(`orders?id=eq.${id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ tg_chat_id: chat }) });
 
 // ---------- Команда: виконавці й менеджери ----------
@@ -351,7 +413,7 @@ async function submit(chat: number, st: State) {
     message: null, promo: null, items: c.lines.map(({ t, q, u, p }) => ({ t, q, u, p })), total: c.total,
     research: RESEARCH[d.research], research_base: d.rbase || null, research_from: d.rfrom || null, research_to: d.rto || null,
     research_help: d.research === "help" ? (d.rhelp || []).map((i: number) => TOOLS[i]).join("; ") || null : null,
-    uniq: d.uniq || null, uniq_system: "Plag", source: "telegram", tg_chat_id: chat,
+    uniq: d.uniq || null, uniq_system: "Plag", source: "telegram", tg_chat_id: chat, contact_pref: "telegram",
     pages: +d.pages || null, program: d.program || null,
   };
   let no = "";
@@ -485,7 +547,12 @@ async function onMessage(m: any) {
   }
   if (s && s !== "support") return send(chat, "Скористайся кнопками вище або /cancel, щоб почати спочатку.");
 
-  // Вільне повідомлення → консультанту
+  // Вільне повідомлення клієнта із заявкою → у чат заявки
+  if (!(await staffByChat(chat)) && String(chat) !== c.admin && await clientToChat(chat, m, text)) {
+    if (s === "support") await setState(chat, {});
+    return;
+  }
+  // Вільне повідомлення без заявки → консультанту
   if (c.admin) {
     const who = `${esc([from.first_name, from.last_name].filter(Boolean).join(" "))}${from.username ? " @" + esc(from.username) : ""}`;
     await send(c.admin, `💬 <b>Питання від клієнта</b> #c${chat}\n${who}\n\n${esc(text || "(вкладення)")}\n\n<i>Дайте відповідь reply на це повідомлення — бот перешле її клієнту.</i>`);
@@ -552,6 +619,7 @@ async function onCallback(q: any) {
 
 // ---------- Події з бази ----------
 async function onDbEvent(ev: any) {
+  if (ev.type === "MESSAGE") return onChatMessage(ev.record || {});
   const c = cfg(), o = ev.record || {}, old = ev.old_record || {};
   const items = (Array.isArray(o.items) ? o.items : []).map((i: any) => i.t + (i.u === "page" ? ` × ${i.q} стор.` : i.u === "hr" ? ` × ${i.q} год` : i.u === "pc" ? ` × ${i.q} шт.` : "")).join("\n• ");
   if (ev.type === "INSERT" && c.admin) {

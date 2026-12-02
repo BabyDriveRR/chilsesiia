@@ -129,6 +129,22 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-botto
 .sec{background:var(--s1);border-radius:var(--r);padding:16px;margin-top:12px}
 .sec h3{margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .contact{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:380px;overflow-y:auto;padding:4px 2px 8px;margin-bottom:10px}
+.msg{max-width:85%;padding:9px 13px;border-radius:16px;background:var(--s2);font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:rgba(var(--acc-rgb),.16)}
+.msg .mt{display:block;font-size:11px;color:var(--mut);margin-top:4px;white-space:normal}
+.msg .fl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.msg .fl button{border:0;background:var(--s3);color:var(--ink);border-radius:10px;padding:6px 10px;font:600 13px Manrope,sans-serif;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chatf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.chatf textarea{min-height:48px;height:48px}
+.chatf .acts{display:flex;gap:6px}
+.attach{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:var(--s2);cursor:pointer;font-size:18px;margin:0}
+.attach input{display:none}
+.msgc{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:var(--acc);color:var(--on-acc);margin-left:6px;vertical-align:1px}
+.msgc.w{background:rgba(255,181,71,.16);color:var(--warn)}
+.crow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;background:var(--s1);border:1px solid transparent;border-radius:16px;padding:12px 14px;color:var(--ink);cursor:pointer;margin-bottom:8px;font:inherit}
+.crow:hover{border-color:var(--hov)}
+.crow .p{display:block;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .contact b{font-size:17px;margin-right:auto}
 .steps{display:grid;gap:6px}
 .steps button{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:12px;border:0;background:transparent;color:var(--mut);font:600 14px Manrope,sans-serif;cursor:pointer;text-align:left}
@@ -212,6 +228,7 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
     <nav class="nav" aria-label="Розділи">
       <a href="#orders" data-roles="owner manager">ICON:list Заявки<span class="badge nNew"></span></a>
       <a href="#jobs" data-roles="executor">ICON:list Роботи<span class="badge nFree"></span></a>
+      <a href="#chats" data-roles="owner manager">ICON:chat Чати<span class="badge nMsg"></span></a>
       <a href="#deadlines" data-roles="owner manager">ICON:cal Дедлайни<span class="badge nLate"></span></a>
       <a href="#team" data-roles="owner manager">ICON:team Команда</a>
       <a href="#finance" data-roles="owner">ICON:money Фінанси</a>
@@ -250,6 +267,13 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
         <p class="small" style="margin-top:8px">Завершена робота — етап «Готово». Прострочено — активні роботи, де минув дедлайн здачі.</p>
       </div>
       <div id="whoDoes"></div>
+    </section>
+
+    <!-- ЧАТИ -->
+    <section data-view="chats">
+      <div class="top"><h1>Чати з клієнтами</h1></div>
+      <p class="mut" style="margin-bottom:14px">Повідомлення з кабінету на сайті й з Telegram-бота. Угорі — ті, хто чекає відповіді.</p>
+      <div id="chatList"></div>
     </section>
 
     <!-- ДЕДЛАЙНИ -->
@@ -376,6 +400,7 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
 <nav class="tabs" id="tabs" hidden aria-label="Розділи">
   <a href="#orders" data-roles="owner manager">ICON:list<span>Заявки</span><span class="badge nNew"></span></a>
   <a href="#jobs" data-roles="executor">ICON:list<span>Роботи</span><span class="badge nFree"></span></a>
+  <a href="#chats" data-roles="owner manager">ICON:chat<span>Чати</span><span class="badge nMsg"></span></a>
   <a href="#deadlines" data-roles="owner manager">ICON:cal<span>Дедлайни</span><span class="badge nLate"></span></a>
   <a href="#team" data-roles="owner manager">ICON:team<span>Команда</span></a>
   <a href="#finance" data-roles="owner">ICON:money<span>Фінанси</span></a>
@@ -406,6 +431,7 @@ const SHORT  = ["Нова","Передоплата","Планування","У �
 
 const ICONS = {
   list:'<path d="M4 6h16M4 12h16M4 18h10"/>',
+  chat:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   team:'<path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6"/>',
   cal:'<path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/>',
   money:'<path d="M3 7h18v10H3zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 10v4M18 10v4"/>',
@@ -573,7 +599,8 @@ function dueLabel(o){
 }
 
 /* ---------- Заявки ---------- */
-const FILTERS = [["all","Усі",o=>!o.archived],["new","Нові",o=>!o.archived&&o.status===0],["pay","Чекають оплату",o=>!o.archived&&((o.status<=1&&!o.paid1)||(o.status===3&&!o.paid2))],["work","В роботі",o=>!o.archived&&o.status>=1&&o.status<LAST],["noexec","Без виконавця",o=>active(o)&&!o.executor_id],["done","Готові",o=>!o.archived&&o.status===LAST],["arch","Архів",o=>o.archived]];
+const waiting = o => !!o.last_client_msg_at && (!o.last_staff_msg_at || o.last_client_msg_at > o.last_staff_msg_at);
+const FILTERS = [["all","Усі",o=>!o.archived],["msg","💬 Чекають відповіді",o=>waiting(o)||o.unread_staff>0],["new","Нові",o=>!o.archived&&o.status===0],["pay","Чекають оплату",o=>!o.archived&&((o.status<=1&&!o.paid1)||(o.status===3&&!o.paid2))],["work","В роботі",o=>!o.archived&&o.status>=1&&o.status<LAST],["noexec","Без виконавця",o=>active(o)&&!o.executor_id],["done","Готові",o=>!o.archived&&o.status===LAST],["arch","Архів",o=>o.archived]];
 let filter = "all", openId = null;
 
 function renderKpis(){
@@ -588,6 +615,8 @@ function renderKpis(){
     <div class="kpi"><span>В роботі</span><b>${work}</b></div>
     <div class="kpi"><span>Чекають 2-гу частину</span><b>${wait2}</b></div>`;
   document.querySelectorAll(".nNew").forEach(e=>e.textContent=nNew||"");
+  const nMsg = orders.filter(o=>waiting(o)||o.unread_staff>0).length;
+  document.querySelectorAll(".nMsg").forEach(e=>e.textContent=nMsg||"");
   const late = orders.filter(o=>active(o)&&daysTo(deadlineOf(o))!==null&&daysTo(deadlineOf(o))<=3).length;
   document.querySelectorAll(".nLate").forEach(e=>e.textContent=late||"");
 }
@@ -595,7 +624,7 @@ function rowHtml(o){
   const due = dueLabel(o), rest = (o.total||0)-paid(o);
   return `<button class="row" type="button" data-id="${esc(o.id)}" aria-current="${o.id===openId}">
     <span class="av ${o.status===0&&!o.archived?"new":""}">${esc(initials(o.name))}</span>
-    <span class="t">${esc(o.name)} · №${esc(o.no)}${o.source==="telegram"?' <span title="Заявка з Telegram">✈️</span>':""}${o.tg_chat_id?' <span title="Сповіщення в Telegram підключено">🔔</span>':""}${o.status<LAST&&!o.archived?(o.executor_id?`<span class="ex">👤 ${esc(staffName(o.executor_id))}</span>`:o.approved?`<span class="ex no">шукаємо виконавця</span>`:o.status>0?`<span class="ex no">не затверджено</span>`:""):""}<span class="pill pillm st${o.status}">${SHORT[o.status]}</span><small>${esc(o.subject||"")}${o.subject?" — ":""}${esc(itemsText(o))}</small></span>
+    <span class="t">${esc(o.name)} · №${esc(o.no)}${o.unread_staff>0?`<span class="msgc" title="Нові повідомлення">💬 ${o.unread_staff}</span>`:waiting(o)?`<span class="msgc w" title="Чекає відповіді">💬 чекає</span>`:""}${o.source==="telegram"?' <span title="Заявка з Telegram">✈️</span>':""}${o.tg_chat_id?' <span title="Сповіщення в Telegram підключено">🔔</span>':""}${o.status<LAST&&!o.archived?(o.executor_id?`<span class="ex">👤 ${esc(staffName(o.executor_id))}</span>`:o.approved?`<span class="ex no">шукаємо виконавця</span>`:o.status>0?`<span class="ex no">не затверджено</span>`:""):""}<span class="pill pillm st${o.status}">${SHORT[o.status]}</span><small>${esc(o.subject||"")}${o.subject?" — ":""}${esc(itemsText(o))}</small></span>
     <span class="d ${due.c}">${esc(due.t)}<small>${esc(o.level||"")}</small></span>
     <span class="pillc"><span class="pill st${o.status}">${SHORT[o.status]}</span></span>
     <span class="sum">${fmt(o.total)}<small class="${rest<=0&&o.total?"okc":"mut"}">${rest<=0&&o.total?"оплачено":"сплачено "+fmt(paid(o))}</small></span>
@@ -626,6 +655,74 @@ function templates(o){
   ];
 }
 function tgLink(c){ c=String(c||"").trim(); if(/^@?[A-Za-z0-9_]{5,32}$/.test(c)) return "https://t.me/"+c.replace(/^@/,""); return ""; }
+/* ---------- Чат із клієнтом ---------- */
+let MSGS = [];
+const safeName = n => String(n||"file").replace(/[^\p{L}\p{N}._-]+/gu,"_").slice(-80) || "file";
+const tShort = d => { const x=new Date(d), t=new Date(); return x.toDateString()===t.toDateString() ? x.toLocaleTimeString("uk-UA",{hour:"2-digit",minute:"2-digit"}) : x.toLocaleString("uk-UA",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}); };
+const MSG = {
+  async list(id){ if(!LIVE) return (ls.get("msgs",[])).filter(m=>m.order_id===id);
+    const { data, error } = await sb.from("messages").select("*").eq("order_id",id).order("created_at").limit(500); if(error){ console.error(error); toast("Чат не завантажився"); return []; } return data||[]; },
+  async send(o, body, files){
+    const up = [];
+    for(const f of files){ if(f.size>20*1024*1024){ toast(`${f.name}: більше 20 МБ`); continue; }
+      const path = `${o.id}/${rnd(8)}-${safeName(f.name)}`;
+      if(LIVE){ const { error } = await sb.storage.from("chat").upload(path, f, { contentType: f.type||"application/octet-stream" }); if(error){ toast("Файл не завантажено: "+error.message); continue; } }
+      up.push({ path, name: safeName(f.name), size: f.size }); }
+    if(!body && !up.length) return null;
+    const row = { order_id:o.id, sender:"staff", staff_id: ME.id, via:"admin", body: body||null, files: up };
+    if(!LIVE){ const m={...row,id:rnd(10),created_at:new Date().toISOString()}; const a=ls.get("msgs",[]); a.push(m); ls.set("msgs",a); return m; }
+    const { data, error } = await sb.from("messages").insert(row).select().single(); if(error){ toast("Не надіслано: "+error.message); return null; } return data; },
+  async read(o){ if(!(o.unread_staff>0)) return; o.unread_staff = 0; if(LIVE){ const { error } = await sb.rpc("staff_read",{ p:o.id }); if(error) console.error(error); } else ls.set("orders",orders); renderKpis(); renderChats(); },
+  async url(path){ if(!LIVE) return null; const { data, error } = await sb.storage.from("chat").createSignedUrl(path, 600); if(error){ toast("Файл недоступний"); return null; } return data.signedUrl; }
+};
+function whereReply(o){
+  const w = []; if(o.tg_chat_id) w.push("у Telegram-бот"); if(o.client_user_id) w.push("у кабінет на сайті");
+  return w.length ? "Відповідь прийде клієнту "+w.join(" і ")+"." : (o.client_email ? `Клієнт побачить відповідь, коли увійде в кабінет на сайті з поштою ${esc(o.client_email)}.` : "Клієнт ще не підключив ні бота, ні кабінет — напиши йому за контактом вище й попроси підключитися.");
+}
+function chatSecHtml(o){
+  const pref = o.contact_pref==="site" ? "💬 чат на сайті" : o.contact_pref==="telegram" ? "✈️ Telegram" : "";
+  return `<div class="sec"><h3>Чат з клієнтом ${pref?`<span class="small" style="font-weight:600">зручніше: ${pref}${o.client_email?" · "+esc(o.client_email):""}</span>`:""}</h3>
+    <div class="chat" id="chatBox"><p class="small">Завантаження…</p></div>
+    <form class="chatf" id="chatF"><textarea id="chatT" maxlength="4000" placeholder="Написати клієнту…" aria-label="Повідомлення"></textarea>
+      <div class="acts"><label class="attach" title="Додати файли">📎<input type="file" id="chatFiles" multiple></label><button class="btn acc sm" type="submit" style="min-height:44px">Надіслати</button></div></form>
+    <p class="small" id="chatFl" style="margin-top:6px"></p>
+    <p class="small" style="margin-top:6px">${whereReply(o)}</p></div>`;
+}
+function msgHtml(m){
+  const who = m.sender==="staff" ? (staffName(m.staff_id)||"Команда") : (m.via==="telegram"?"Клієнт · Telegram":"Клієнт · сайт");
+  const fl = (m.files||[]).length ? `<span class="fl">${m.files.map(f=>`<button type="button" data-file="${esc(f.path)}">📎 ${esc(f.name)}</button>`).join("")}</span>` : "";
+  return `<div class="msg ${m.sender==="staff"?"me":""}">${m.body?esc(m.body):""}${fl}<span class="mt">${esc(who)} · ${tShort(m.created_at)}</span></div>`;
+}
+function drawChat(){ const b=$("chatBox"); if(!b) return; b.innerHTML = MSGS.length ? MSGS.map(msgHtml).join("") : `<p class="small">Повідомлень ще немає.</p>`; b.scrollTop = b.scrollHeight; }
+async function initChat(o){
+  MSGS = []; const id = o.id;
+  MSGS = await MSG.list(id); if(openId!==id) return; drawChat(); MSG.read(o);
+  $("chatFiles").onchange = ()=>{ const n=$("chatFiles").files.length; $("chatFl").textContent = n ? `Файлів: ${n} — ${[...$("chatFiles").files].map(f=>f.name).join(", ")}` : ""; };
+  $("chatT").onkeydown = e=>{ if(e.key==="Enter" && (e.ctrlKey||e.metaKey)) $("chatF").requestSubmit(); };
+  $("chatBox").onclick = async e=>{ const b=e.target.closest("[data-file]"); if(!b) return; const u = await MSG.url(b.dataset.file); if(u) window.open(u,"_blank","noopener"); else if(!LIVE) toast("У демо файли не зберігаються"); };
+  $("chatF").onsubmit = async e=>{ e.preventDefault(); const t=$("chatT").value.trim(), fs=[...$("chatFiles").files]; if(!t&&!fs.length) return;
+    const btn=e.submitter; if(btn) btn.disabled=true;
+    const m = await MSG.send(o, t, fs); if(btn) btn.disabled=false;
+    if(!m) return; $("chatT").value=""; $("chatFiles").value=""; $("chatFl").textContent="";
+    if(!MSGS.some(x=>x.id===m.id)) MSGS.push(m); o.last_staff_msg_at = m.created_at; drawChat(); renderKpis(); renderChats(); if(!LIVE) ls.set("orders",orders); };
+}
+function onNewMsg(m){
+  const o = orders.find(x=>x.id===m.order_id); if(!o) return;
+  if(m.sender==="client"){ o.last_client_msg_at = m.created_at; if(openId!==o.id){ o.unread_staff=(o.unread_staff||0)+1; toast(`💬 Нове повідомлення · №${o.no}`); } }
+  else o.last_staff_msg_at = m.created_at;
+  if(openId===o.id && !MSGS.some(x=>x.id===m.id)){ MSGS.push(m); drawChat(); if(m.sender==="client"){ o.unread_staff=1; MSG.read(o); } }
+  renderKpis(); renderList(); renderChats();
+}
+function renderChats(){
+  const el = $("chatList"); if(!el) return;
+  const last = o => [o.last_client_msg_at,o.last_staff_msg_at].filter(Boolean).sort().pop()||"";
+  const rows = orders.filter(o=>o.last_client_msg_at||o.last_staff_msg_at).sort((a,b)=>(waiting(b)-waiting(a))||(last(b)>last(a)?1:-1));
+  el.innerHTML = rows.length ? rows.map(o=>`<button class="crow" type="button" data-oid="${esc(o.id)}"><span class="av">${esc(initials(o.name))}</span>
+    <span><b>${esc(o.name)} · №${esc(o.no)}</b>${o.unread_staff>0?`<span class="msgc">💬 ${o.unread_staff}</span>`:waiting(o)?`<span class="msgc w">чекає відповіді</span>`:""}<span class="p">${o.tg_chat_id?"✈️ Telegram":""}${o.tg_chat_id&&o.client_user_id?" · ":""}${o.client_user_id?"💬 кабінет":""}${o.subject?" · "+esc(o.subject):""}</span></span>
+    <span class="small">${tShort(last(o))}</span></button>`).join("") : `<div class="empty">Повідомлень від клієнтів поки немає. Щойно клієнт напише в кабінеті на сайті або боту, чат з'явиться тут.</div>`;
+}
+document.addEventListener("click",e=>{ const r=e.target.closest(".crow[data-oid]"); if(r) openOrder(r.dataset.oid); });
+
 function openOrder(id){
   const o = orders.find(x=>x.id===id); if(!o) return;
   openId = id; renderList();
@@ -635,6 +732,7 @@ function openOrder(id){
   $("drawer").innerHTML = `
     <div class="dh"><div><h2>№${esc(o.no)} · ${esc(o.name)}</h2><p class="small">Створено ${new Date(o.created_at).toLocaleString("uk-UA",{dateStyle:"medium",timeStyle:"short"})} · <span class="${due.c}">${esc(due.t)}</span></p></div><button class="x" type="button" id="dClose" aria-label="Закрити">✕</button></div>
     <div class="sec"><div class="contact"><b>${esc(o.contact)}</b>${tg?`<a class="btn acc sm" href="${esc(tg)}" target="_blank" rel="noopener">Написати в Telegram</a>`:""}<button class="btn ghost sm" type="button" data-copy="${esc(o.contact)}">Копіювати</button></div>${o.channel?`<p class="small" style="margin-top:8px">Звідки: ${esc(o.channel)}${o.source==="manual"?" · додано вручну":""}</p>`:""}${!o.tg_chat_id&&o.link_code?`<p class="small" style="margin-top:8px">Щоб клієнт бачив статус і отримував сповіщення, надішли йому посилання на бота: <button class="btn ghost sm" type="button" data-copy="https://t.me/${BOT}?start=l${esc(o.no)}_${esc(o.link_code)}" style="margin-left:4px">Копіювати посилання</button></p>`:""}</div>
+    ${chatSecHtml(o)}
     <div class="sec"><h3>Етап <span class="small" style="font-weight:600">натисніть на крок, щоб змінити</span><span class="saved" id="svSt">Збережено</span></h3><div class="steps" id="steps">${STAGES.map((s,i)=>`<button type="button" data-st="${i}" class="${i<o.status?"done":i===o.status?"cur":""}"><span class="ic">${i<o.status?"✓":i+1}</span>${s}</button>`).join("")}</div></div>
     <div class="sec"><h3>Виконавець і дедлайн <span class="saved" id="svEx">Збережено</span></h3>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
@@ -688,6 +786,7 @@ function openOrder(id){
     </div>
     <div class="danger"><button class="btn ghost sm" type="button" id="dArch">${o.archived?"Повернути з архіву":"В архів"}</button><button class="btn ghost sm" type="button" id="dDel" style="color:var(--acc-t)">Видалити</button></div>`;
   $("drawer").classList.add("on"); $("scrim").hidden = false;
+  initChat(o);
   const flash = id => { const e=$(id); if(e){ e.classList.add("on"); setTimeout(()=>e.classList.remove("on"),1200); } };
   $("dClose").onclick = closeOrder;
   const splitPreview = () => { const el=$("dSplit"); if(!el) return; const t=o.total||0, mk=Math.round(t*(SPLIT.marketing||0)/100), ex=$("dEx").value, mine=!ex||ex===ME.id, pay=mine?0:Math.max(0,parseInt($("dPay").value)||0), tax=Math.round(t*(EP_RATE+VZ_RATE));
@@ -945,8 +1044,8 @@ function applyRole(){
 }
 
 /* ---------- Роутинг і старт ---------- */
-const VIEWS=["orders","jobs","deadlines","team","finance","settings"];
-const ALLOWED = { owner:["orders","deadlines","team","finance","settings"], manager:["orders","deadlines","team","settings"], executor:["jobs","settings"] };
+const VIEWS=["orders","jobs","chats","deadlines","team","finance","settings"];
+const ALLOWED = { owner:["orders","chats","deadlines","team","finance","settings"], manager:["orders","chats","deadlines","team","settings"], executor:["jobs","settings"] };
 function route(){
   const ok = ALLOWED[ME.role]||["settings"], h = location.hash.slice(1);
   const v = ok.includes(h) ? h : ok[0];
@@ -955,7 +1054,7 @@ function route(){
   if(openId) closeOrder();
   window.scrollTo(0,0);
 }
-function refreshAll(){ renderProfile(); if(ME.role==="executor"){ renderJobs(); return; } renderKpis(); renderList(); renderDeadlines(); renderTeamPage(); if(isOwner()){ renderFinance(); renderTeam(); } }
+function refreshAll(){ renderProfile(); if(ME.role==="executor"){ renderJobs(); return; } renderKpis(); renderList(); renderChats(); renderDeadlines(); renderTeamPage(); if(isOwner()){ renderFinance(); renderTeam(); } }
 window.addEventListener("hashchange",route);
 $("refresh").onclick = async ()=>{ await DB.load(); await DB.loadTeam(); refreshAll(); toast("Оновлено"); };
 
@@ -970,6 +1069,8 @@ async function showApp(){
   applyRole();
   if(ME.role==="executor") await DB.loadJobs(); else { await DB.load(); quarterOptions(); }
   refreshAll(); route();
+  const hm = location.hash.match(/^#o=([0-9a-f-]{36})$/i); if(hm && orders.some(o=>o.id===hm[1])){ history.replaceState(null,"","#orders"); route(); openOrder(hm[1]); }
+  if(LIVE && ME.role!=="executor") sb.channel("chat-msgs").on("postgres_changes",{ event:"INSERT", schema:"public", table:"messages" }, p=>onNewMsg(p.new)).subscribe();
   if(LIVE) setInterval(async()=>{ if(openId) return; if(ME.role==="executor"){ const n=JOBS.length; await DB.loadJobs(); renderJobs(); if(JOBS.length>n) toast("Нова робота!"); } else { const n=orders.length; await DB.load(); refreshAll(); if(orders.length>n) toast("Нова заявка!"); } },60000);
 }
 $("loginF").addEventListener("submit", async e=>{

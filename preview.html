@@ -552,7 +552,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
           <div><label for="name">Ім'я *</label><input id="name" required autocomplete="given-name"></div>
           <div class="full"><label>Де тобі зручно спілкуватися з менеджером? *</label>
             <div class="seg" id="cpref" role="group" aria-label="Спосіб зв'язку"><button type="button" data-v="site" aria-pressed="true">💬 Чат на сайті</button><button type="button" data-v="telegram" aria-pressed="false">✈️ Telegram</button></div>
-            <p class="small" id="cprefHint" style="margin-top:6px">Листування і файли — у твоєму кабінеті на сайті. Вхід за кодом на пошту, без пароля. Ми не телефонуємо.</p></div>
+            <p class="small" id="cprefHint" style="margin-top:6px">Листування і файли — у твоєму кабінеті на сайті. Пароль не потрібен: після заявки на цю пошту прийде лист із посиланням — натиснеш його і потрапиш у кабінет. Ми не телефонуємо.</p></div>
           <div id="emailBox"><label for="email">Пошта *</label><input id="email" type="email" autocomplete="email" placeholder="name@gmail.com"></div>
           <div id="tgBox" hidden><label for="contact">Нік у Telegram *</label><input id="contact" placeholder="@username" autocomplete="off"></div>
           <div class="full"><label for="msg">Що вже є і з чим складно</label><textarea id="msg" placeholder="Напр.: написав теорію, не розумію, як зробити аналіз; викладач вимагає 40 джерел…"></textarea></div>
@@ -576,7 +576,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
   <div class="panel done" id="done" hidden style="max-width:720px;margin:30px auto 0">
     <img class="stk" data-stk="confetti" alt="">
     <h3 style="font-size:24px">Заявку <span id="oNum"></span> прийнято!</h3>
-    <p class="mut" style="margin-top:8px">Менеджер напише протягом 15 хвилин (9:00–22:00; бот відповідає цілодобово) і погодить деталі. Передоплату 50% вноси після погодження, другу половину — після того, як керівник погодить план і методологію роботи. Статус завжди у вкладці <a href="#status">«Мій статус»</a>.</p>
+    <p class="mut" style="margin-top:8px">Менеджер напише протягом 15 хвилин (9:00–22:00; бот відповідає цілодобово) і погодить деталі. Передоплату 50% вноси після погодження, другу половину — після того, як керівник погодить план і методологію роботи. Статус завжди у вкладці <a href="#status">«Кабінет»</a>.</p>
     <div class="pay">
       <div class="qr" id="qr" aria-label="QR-код для оплати"></div>
       <div>
@@ -591,6 +591,11 @@ html[data-mode=light] .ph{color:#b25e00!important}
     </div>
     <p class="demo" id="demo" hidden>Демо-реквізити: замініть їх у налаштуваннях PAY на початку скрипта.</p>
     <div class="req" id="req"></div>
+    <div class="hint" id="cabHint" hidden style="margin-top:18px;text-align:left;background:var(--s2);border-radius:var(--r);padding:16px 18px;font-size:15px">
+      <b style="display:block;margin-bottom:6px">✉️ Перевір пошту <span id="cabHintMail"></span></b>
+      Ми надіслали лист із посиланням для входу в кабінет — <b>натисни посилання в листі</b>, і ти потрапиш у свій кабінет: там чат з менеджером, файли й етапи заявки.<br>
+      <span class="small">Лист приходить протягом хвилини, англійською, від «Supabase Auth» (тема «Confirm Your Signup» або «Your Magic Link»). Не бачиш — перевір «Спам» або «Промоакції». Посилання діє 1 годину; якщо застаріло — відкрий «Кабінет» і надішли лист ще раз.</span>
+    </div>
     <div class="cta" style="justify-content:center;margin-top:18px"><a class="btn acc" id="cabBtn" href="#status" hidden>💬 Відкрити кабінет і чат</a><a class="btn acc" id="tgBtn" href="#" target="_blank" rel="noopener" hidden>🔔 Чат і статус у Telegram</a><a class="btn ghost" href="https://t.me/chilsesiia" target="_blank" rel="noopener">Написати менеджеру</a><a class="btn ghost" href="#status">Відстежити статус</a><button class="btn" id="again" type="button">Нове замовлення</button></div>
   </div>
 </div></section>
@@ -602,9 +607,9 @@ html[data-mode=light] .ph{color:#b25e00!important}
   <div class="panel cab" id="cab">
     <div id="cabOut">
       <h3>Увійти в кабінет</h3>
-      <p class="small" style="margin:4px 0 14px">Вкажи пошту, яку писав(-ла) у заявці, — надішлемо лист із посиланням для входу. Пароль не потрібен.</p>
+      <p class="small" style="margin:4px 0 14px">Вкажи пошту, яку писав(-ла) у заявці, і натисни «Надіслати лист». Потім відкрий пошту й <b>натисни посилання в листі</b> — повернешся сюди вже в кабінеті. Пароль не потрібен.</p>
       <form class="login" id="otpF"><div class="row2"><input id="otpEmail" type="email" required autocomplete="email" placeholder="name@gmail.com" aria-label="Пошта"><button class="btn acc" type="submit" id="otpSend">Надіслати лист</button></div></form>
-      <form class="login" id="otpV" hidden style="margin-top:10px"><div class="row2"><input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Код із листа" aria-label="Код"><button class="btn acc" type="submit">Увійти</button></div><p class="small">✉️ Лист надіслано! Відкрий його й натисни посилання — повернешся сюди вже в кабінеті. Лист може прийти за хвилину, перевір і «Спам». Якщо в листі є код — введи його тут.</p></form>
+      <form class="login" id="otpV" hidden style="margin-top:10px"><div class="row2"><input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Код із листа" aria-label="Код"><button class="btn acc" type="submit">Увійти</button></div><p class="small"><b>✉️ Лист надіслано!</b> Відкрий пошту й натисни посилання в листі — повернешся сюди вже в кабінеті. Лист англійською, від «Supabase Auth», приходить протягом хвилини; не бачиш — перевір «Спам». Якщо в листі є код — введи його тут.</p></form>
       <p class="err" id="otpErr" role="alert"></p>
     </div>
     <div id="cabIn" hidden>
@@ -932,7 +937,7 @@ const cpref = () => document.querySelector("#cpref [aria-pressed=true]").dataset
 function syncPref(){ const site = cpref()==="site";
   $("emailBox").hidden = !site; $("tgBox").hidden = site; $("email").required = site; $("contact").required = !site;
   $("contact").pattern = site ? "" : "@?[A-Za-z0-9_]{5,32}";
-  $("cprefHint").textContent = site ? "Листування і файли — у твоєму кабінеті на сайті. Вхід за кодом на пошту, без пароля. Ми не телефонуємо." : "Менеджер напише тобі в Telegram. Після заявки підключи нашого бота — там буде статус і чат. Ми не телефонуємо."; }
+  $("cprefHint").textContent = site ? "Листування і файли — у твоєму кабінеті на сайті. Пароль не потрібен: після заявки на цю пошту прийде лист із посиланням — натиснеш його і потрапиш у кабінет. Ми не телефонуємо." : "Менеджер напише тобі в Telegram. Після заявки підключи нашого бота — там буде статус і чат. Ми не телефонуємо."; }
 document.querySelectorAll("#cpref button").forEach(b=>b.addEventListener("click",()=>{ document.querySelectorAll("#cpref button").forEach(x=>x.setAttribute("aria-pressed",x===b)); syncPref(); }));
 syncPref();
 $("file").addEventListener("change",e=>{ const n=e.target.files.length; $("fileTxt").textContent = n ? "📎 Обрано файлів: "+n+" — після заявки надішли їх у чаті кабінету або в Telegram" : "📎 Методичка, план або твої чернетки (необов'язково)"; });
@@ -1027,7 +1032,11 @@ $("f").addEventListener("submit", async e=>{
   cur = { no, total, created: Date.now(), items: items.map(i=>i.t), stage: 0, subject: data.subject, code };
   const tl = tgLink(no, code), viaSite = row.contact_pref==="site";
   $("tgBtn").hidden = !tl || viaSite; if(tl) $("tgBtn").href = tl; $("cabBtn").hidden = !viaSite;
-  if(viaSite){ store.set("cabEmail", row.client_email); if($("otpEmail")) $("otpEmail").value = row.client_email; }
+  $("cabHint").hidden = !viaSite;
+  if(viaSite){ store.set("cabEmail", row.client_email); if($("otpEmail")) $("otpEmail").value = row.client_email; $("cabHintMail").textContent = row.client_email;
+    // одразу надсилаємо лист для входу в кабінет
+    sbClient().then(()=>sbc.auth.signInWithOtp({ email: row.client_email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname + "?cab=1" } }))
+      .then(r=>{ if(r && r.error) $("cabHint").querySelector("b").textContent = "✉️ Відкрий «Кабінет» і надішли лист для входу"; }).catch(()=>{}); }
   const mine = store.get("orders",[]); mine.unshift(cur); store.set("orders",mine.slice(0,20));
   $("oNum").textContent = "№"+no;
   setPay(total>0?0.5:1);
@@ -1232,7 +1241,7 @@ applyTheme();
 const TIPS = [
   {sel:['.links a[href="#services"]','.tabs a[href="#services"]'], t:"Послуги", d:"Тут усе, з чим допомагаємо. Для повного супроводу обирай одну велику картку зверху."},
   {sel:['.cartbtn','.tabs a.plus'], t:"Замовлення", d:"Обрані послуги збираються тут. Ціну видно одразу, заявка — за 2 хвилини."},
-  {sel:['.links a[href="#status"]','.tabs a[href="#status"]'], t:"Мій статус", d:"Після заявки тут видно, на якому етапі твоя робота — як транзакція в банку."},
+  {sel:['.links a[href="#status"]','.tabs a[href="#status"]'], t:"Кабінет", d:"Після заявки тут твій кабінет: етапи роботи, чат з менеджером і файли. Вхід — за посиланням із листа на твою пошту."},
   {sel:['#themeBtn'], t:"Кольори", d:"Обери колір під настрій і режим день або ніч."}
 ];
 function visible(el){ if(!el) return false; const r=el.getBoundingClientRect(); return r.width>0&&r.height>0&&getComputedStyle(el).visibility!=="hidden"; }

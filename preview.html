@@ -602,9 +602,9 @@ html[data-mode=light] .ph{color:#b25e00!important}
   <div class="panel cab" id="cab">
     <div id="cabOut">
       <h3>Увійти в кабінет</h3>
-      <p class="small" style="margin:4px 0 14px">Вкажи пошту, яку писав(-ла) у заявці, — надішлемо код для входу. Пароль не потрібен.</p>
-      <form class="login" id="otpF"><div class="row2"><input id="otpEmail" type="email" required autocomplete="email" placeholder="name@gmail.com" aria-label="Пошта"><button class="btn acc" type="submit" id="otpSend">Отримати код</button></div></form>
-      <form class="login" id="otpV" hidden style="margin-top:10px"><div class="row2"><input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Код із листа" aria-label="Код"><button class="btn acc" type="submit">Увійти</button></div><p class="small">Лист може прийти за хвилину. Перевір і «Спам».</p></form>
+      <p class="small" style="margin:4px 0 14px">Вкажи пошту, яку писав(-ла) у заявці, — надішлемо лист із посиланням для входу. Пароль не потрібен.</p>
+      <form class="login" id="otpF"><div class="row2"><input id="otpEmail" type="email" required autocomplete="email" placeholder="name@gmail.com" aria-label="Пошта"><button class="btn acc" type="submit" id="otpSend">Надіслати лист</button></div></form>
+      <form class="login" id="otpV" hidden style="margin-top:10px"><div class="row2"><input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Код із листа" aria-label="Код"><button class="btn acc" type="submit">Увійти</button></div><p class="small">✉️ Лист надіслано! Відкрий його й натисни посилання — повернешся сюди вже в кабінеті. Лист може прийти за хвилину, перевір і «Спам». Якщо в листі є код — введи його тут.</p></form>
       <p class="err" id="otpErr" role="alert"></p>
     </div>
     <div id="cabIn" hidden>
@@ -1086,10 +1086,10 @@ async function cabOpen(){
 $("otpF").addEventListener("submit", async e=>{ e.preventDefault(); $("otpErr").textContent="";
   const email = $("otpEmail").value.trim().toLowerCase(); if(!email) return;
   $("otpSend").disabled = true;
-  const { error } = await sbc.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  const { error } = await sbc.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname + "?cab=1" } });
   $("otpSend").disabled = false;
   if(error){ $("otpErr").textContent = /rate|seconds/i.test(error.message) ? "Забагато спроб. Зачекай хвилину й спробуй ще раз." : "Не вдалося надіслати код. Перевір пошту й спробуй ще раз."; return; }
-  store.set("cabEmail", email); $("otpV").hidden = false; $("otpCode").focus(); toast("Код надіслано на "+email);
+  store.set("cabEmail", email); $("otpV").hidden = false; toast("Лист надіслано на "+email);
 });
 $("otpV").addEventListener("submit", async e=>{ e.preventDefault(); $("otpErr").textContent="";
   const token = $("otpCode").value.replace(/\D/g,""); if(!token) return;
@@ -1098,6 +1098,13 @@ $("otpV").addEventListener("submit", async e=>{ e.preventDefault(); $("otpErr").
   $("otpCode").value = ""; $("otpV").hidden = true; cabIn(data.session);
 });
 $("cabOutBtn").addEventListener("click", async e=>{ e.preventDefault(); if(cabCh){ sbc.removeChannel(cabCh); cabCh=null; } await sbc.auth.signOut(); cabSel=null; $("cabIn").hidden = true; $("cabOut").hidden = false; });
+// повернення з листа: токен у #access_token=… → сесія → кабінет
+if(SB_ON && (/access_token=|error_description=/.test(location.hash) || /[?&]cab=1/.test(location.search))){
+  (async()=>{ const bad = /error_description=/.test(location.hash);
+    try{ await sbClient(); await sbc.auth.getSession(); }catch(_){}
+    history.replaceState(null, "", location.pathname + "#status"); route();
+    if(bad) $("otpErr").textContent = "Посилання застаріло або вже використане. Надішли новий лист."; })();
+}
 async function cabIn(session){
   $("cabOut").hidden = true; $("cabIn").hidden = false; $("cabEmail").textContent = session.user.email || "";
   // підтягнути заявки: за підтвердженою поштою і ті, що надіслані з цього пристрою

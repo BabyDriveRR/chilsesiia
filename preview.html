@@ -196,6 +196,12 @@ input::placeholder,textarea::placeholder{color:#5e5e66}
 /* status */
 .find{display:flex;gap:10px;margin-top:24px;max-width:520px}
 .cab{margin-top:22px}
+.revs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:24px}
+.rev{background:var(--s1);border-radius:var(--r);padding:20px}
+.rev .st{color:#ffb547;font-size:18px;letter-spacing:2px}.rev p{margin:10px 0 12px;line-height:1.55}.rev b{font-size:14px}
+.rate{background:var(--s2);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.stars{display:flex;gap:6px;margin:10px 0}.stars button{border:0;background:var(--s1);color:var(--mut);font-size:24px;width:48px;height:48px;border-radius:14px;cursor:pointer}
+.stars button[aria-pressed=true]{background:#ffb547;color:#111}
 .cab .login{display:grid;gap:10px;max-width:460px}
 .cab .row2{display:flex;gap:10px}
 .cab .row2 input{flex:1}
@@ -464,6 +470,11 @@ html[data-mode=light] .ph{color:#b25e00!important}
     </div>
   </div>
 
+  <div class="wrap band" style="padding-top:0" id="revBand" hidden>
+    <h2 class="h2stk"><img class="stk" data-stk="heart" alt="">Відгуки</h2>
+    <div class="revs" id="revs"></div>
+  </div>
+
   <div class="wrap band" style="padding-top:0">
     <h2 class="h2stk"><img class="stk" data-stk="thumbs" alt="">Часті питання</h2>
     <div class="faq">
@@ -556,6 +567,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
             <p class="small" id="cprefHint" style="margin-top:6px">Листування і файли — у твоєму кабінеті на сайті. Пароль не потрібен: після заявки на цю пошту прийде лист із посиланням — натиснеш його і потрапиш у кабінет. Ми не телефонуємо.</p></div>
           <div id="emailBox"><label for="email">Пошта *</label><input id="email" type="email" autocomplete="email" placeholder="name@gmail.com"></div>
           <div id="tgBox" hidden><label for="contact">Нік у Telegram *</label><input id="contact" placeholder="@username" autocomplete="off"></div>
+          <div class="full"><label for="heard">Звідки ти про нас дізнався(-лася)?</label><select id="heard"><option value="">— обери —</option><option>Instagram</option><option>TikTok</option><option>Telegram</option><option>Google / пошук</option><option>Друг або знайомі</option><option>Одногрупники / викладач</option><option>Інше</option></select></div>
           <div class="full"><label for="msg">Що вже є і з чим складно</label><textarea id="msg" placeholder="Напр.: написав теорію, не розумію, як зробити аналіз; викладач вимагає 40 джерел…"></textarea></div>
           <label class="file full"><input type="file" id="file" multiple><span id="fileTxt">📎 Методичка, план або твої чернетки (необов'язково)</span></label>
           <div class="full"><label for="ref">Промокод друга</label><input id="ref" placeholder="Напр., ZL-7K2Q" autocapitalize="characters"></div>
@@ -1036,6 +1048,7 @@ $("f").addEventListener("submit", async e=>{
   const rv = rsVal(), row = { level:data.level, subject:data.subject, topic:data.topic, defense:data.defense||null, name:data.name, contact:data.contact,
     message:data.message, promo:data.promo, items, total, research:data.research, research_base:data.researchBase||null,
     research_from: rv!=="none"?$("rsFrom").value:null, research_to: rv!=="none"?$("rsTo").value:null, research_help:data.researchHelp||null, uniq:data.uniq||null, uniq_system:"Plag", ready:data.ready, program:data.program, pages: parseInt($("pages").value,10)||null, link_code: code,
+    channel: $("heard").value || null,
     area: document.querySelector("#lvl [aria-pressed=true]").dataset.v==="Школяр" ? null : $("area").value,
     contact_pref: cpref(), client_email: cpref()==="site" ? $("email").value.trim().toLowerCase() : null };
   const sentNo = await send(data, row);
@@ -1086,6 +1099,13 @@ async function showTrack(no){
 }
 $("mine").addEventListener("click",e=>{ const b=e.target.closest("[data-no]"); if(b){ $("findIn").value=b.dataset.no; showTrack(b.dataset.no); } });
 $("findF").addEventListener("submit",e=>{ e.preventDefault(); const v=$("findIn").value.replace(/\D/g,""); if(v) showTrack(v); });
+
+/* ---------- Відгуки на головній ---------- */
+if(SB_ON) fetch(SUPABASE.url.replace(/\/$/,"")+"/rest/v1/rpc/public_reviews",{method:"POST",headers:sbHeaders(),body:"{}"}).then(r=>r.ok?r.json():[]).then(rows=>{
+  if(!rows.length) return;
+  $("revs").innerHTML = rows.slice(0,6).map(r=>`<div class="rev"><div class="st">${"★".repeat(r.rating)}${"☆".repeat(5-r.rating)}</div><p>${esc(r.body)}</p><b>${esc(r.name||"Клієнт")}</b></div>`).join("");
+  $("revBand").hidden = false; const im=$("revBand").querySelector("img[data-stk]"); if(im) im.src=STK[im.dataset.stk];
+}).catch(()=>{});
 
 /* ---------- Кабінет: вхід за кодом на пошту, заявки, чат із файлами ---------- */
 let sbc = null, cabOrders = [], cabSel = null, cabMsgs = [], cabCh = null;
@@ -1148,6 +1168,11 @@ async function cabPick(id){
   const rest = Math.max(0,(o.total||0)-(o.paid1||0)-(o.paid2||0));
   $("cabChat").innerHTML = `<div class="panel" style="background:var(--s2)"><h3>Заявка №${esc(o.no)}</h3>
     <p class="small" style="margin-top:4px">Етап: <b>${esc(STAGES[o.status]?STAGES[o.status][0]:"")}</b> (${o.status+1} з ${STAGES.length})${o.total?` · вартість ${fmt(o.total)}${rest>0?`, залишок ${fmt(rest)}`:", оплачено"}`:""}</p>
+    ${o.status===STAGES.length-1 && !o.reviewed ? `<div class="rate" id="rateBox"><b>💛 Як тобі працювалося з нами?</b><div class="stars" id="stars">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-pressed="false">★</button>`).join("")}</div>
+      <textarea id="rvT" maxlength="1000" placeholder="Кілька слів: що сподобалось, що покращити?" style="min-height:70px"></textarea>
+      <input id="rvN" maxlength="60" placeholder="Твоє ім'я для відгуку (необов'язково)" style="margin-top:8px">
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="rvP"> <span>Можна показати відгук на сайті з моїм ім'ям</span></label>
+      <button class="btn acc sm" type="button" id="rvSend" style="margin-top:10px">Надіслати відгук</button></div>` : ""}
     <div class="chatbox" id="cbox"><p class="small">Завантаження…</p></div>
     <form class="cform" id="cF"><textarea id="cT" maxlength="4000" placeholder="Напиши менеджеру…" aria-label="Повідомлення"></textarea>
       <label class="clip" title="Додати файли">📎<input type="file" id="cFiles" multiple></label><button class="btn acc" type="submit" style="min-height:48px">➤</button></form>
@@ -1157,6 +1182,12 @@ async function cabPick(id){
   if(cabSel!==id) return;
   cabMsgs = data||[]; cabDraw();
   if(o.unread_client>0){ await sbc.rpc("client_read",{ p:id }); o.unread_client = 0; cabLoad(); }
+  if($("rateBox")){ let rn=0;
+    $("stars").onclick = e=>{ const b=e.target.closest("[data-n]"); if(!b) return; rn=+b.dataset.n; $("stars").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", +x.dataset.n<=rn)); };
+    $("rvSend").onclick = async ()=>{ if(!rn){ toast("Обери оцінку від 1 до 5"); return; }
+      const { error } = await sbc.from("reviews").insert({ order_id:id, rating:rn, body:$("rvT").value.trim()||null, name:$("rvN").value.trim()||null, can_publish:$("rvP").checked, via:"site" });
+      if(error){ toast("Не вдалося надіслати. Спробуй ще раз."); return; }
+      o.reviewed = true; $("rateBox").innerHTML = "<b>Дякуємо за відгук! 💛</b>"; }; }
   $("cFiles").onchange = ()=>{ const fs=[...$("cFiles").files]; $("cFl").textContent = fs.length ? "📎 "+fs.map(f=>f.name).join(", ") : "Можна надсилати методичку, чернетки, фото зауважень — до 20 МБ кожен файл."; };
   $("cbox").onclick = async e=>{ const b=e.target.closest("[data-file]"); if(!b) return; const { data:u, error } = await sbc.storage.from("chat").createSignedUrl(b.dataset.file, 600); if(error){ toast("Файл недоступний"); return; } window.open(u.signedUrl,"_blank","noopener"); };
   $("cF").onsubmit = async e=>{ e.preventDefault(); const t=$("cT").value.trim(), fs=[...$("cFiles").files]; if(!t && !fs.length) return;

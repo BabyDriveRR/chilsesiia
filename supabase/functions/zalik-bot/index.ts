@@ -42,6 +42,7 @@ const PKG = ["kurs", "dipl", "mag"], INCL = ["edit", "calc", "plag"];
 // Напрям: чим складніший предмет, тим дорожче (множник до всієї суми); для школярів не застосовується
 const AREAS: [string, string, number][] = [["hum", "Гуманітарні", 1], ["econ", "Економіка, облік, фінанси, маркетинг", 1.15], ["law", "Право, міжнар. відносини, публ. управління", 1.2], ["tech", "Технічні, IT, математика, природничі", 1.3], ["med", "Медицина, фармація, біологія", 1.3], ["other", "Інше / не знаю", 1]];
 const areaOf = (id: string) => AREAS.find((a) => a[0] === id);
+const HEARD = ["Instagram", "TikTok", "Telegram", "Google / пошук", "Друг або знайомі", "Одногрупники / викладач", "Інше"];
 const mulTxt = (m: number) => "×" + String(m).replace(".", ",");
 const DEF = { fix: 1, page: 20, hr: 1, pc: 1 } as const;
 const LEVELS = ["Школяр", "Студент", "Інше"];
@@ -166,6 +167,70 @@ async function clientToChat(chat: number, m: any, text: string): Promise<boolean
   const r = await db("messages", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ order_id: o.id, sender: "client", via: "telegram", body, files }) });
   await send(chat, r.ok ? `✅ Передано менеджеру (заявка №${esc(o.no)}). Відповідь прийде сюди.` : "😔 Не вдалося передати. Спробуй ще раз трохи згодом.");
   return true;
+}
+function letter(title: string, inner: string, btn: string, link: string, foot = "Чілсесія · chilsesiia.com.ua") {
+  return `<div style="background:#f3f3f0;padding:28px 12px;font-family:Arial,Helvetica,sans-serif;color:#121214"><div style="max-width:480px;margin:0 auto;background:#fff;border-radius:20px;padding:30px 28px">
+<div style="font-size:20px;font-weight:800;margin-bottom:18px">☕ Чілсесія</div><h1 style="font-size:22px;line-height:1.3;margin:0 0 12px">${title}</h1>${inner}
+<p style="margin:0"><a href="${link}" style="display:inline-block;background:#ff5c5c;color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 26px;border-radius:999px">${btn}</a></p>
+</div><p style="max-width:480px;margin:14px auto 0;font-size:12px;color:#8a8a90;text-align:center">${foot}</p></div>`;
+}
+async function sendMail(to: string, name: string, subject: string, html: string) {
+  const key = env("BREVO_API_KEY"); if (!key || !to) return false;
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST", headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender: { name: "Чілсесія", email: env("MAIL_FROM", "noreply@chilsesiia.com.ua") }, to: [{ email: to, name: name || undefined }], subject, htmlContent: html }),
+  }).catch(() => null);
+  if (!r || !r.ok) { console.error("mail", r?.status, r ? (await r.text()).slice(0, 200) : "no response"); return false; }
+  return true;
+}
+const P = (t: string) => `<p style="font-size:15px;line-height:1.55;margin:0 0 18px;color:#3a3a40">${t}</p>`;
+const cabinet = () => env("CABINET_URL", "https://chilsesiia.com.ua/preview.html#status");
+const firstName = (n: string) => String(n || "").trim().split(/\s+/)[0];
+
+// ---------- Щоденні нагадування (pg_cron → {type:"CRON"}) ----------
+async function daily() {
+  const r = await db(`orders?archived=eq.false&status=lt.7&select=id,no,name,status,deadline,defense,executor_id,tg_chat_id,client_email,total,paid1,paid2,passed3_at,pay_reminded_at`);
+  if (!r.ok) return;
+  const late: string[] = [], unpaid: string[] = [];
+  for (const o of r.data as any[]) {
+    const dl = o.deadline || (o.defense ? new Date(new Date(o.defense + "T00:00:00Z").getTime() - 7 * 864e5).toISOString().slice(0, 10) : null);
+    const dd = dl ? daysTo(dl) : null;
+    // виконавцю — за 3 дні, за 1 день і в день здачі
+    if (o.executor_id && dd !== null && [3, 1, 0].includes(dd)) {
+      const ex = await staffById(o.executor_id);
+      if (ex?.tg_chat_id) await send(ex.tg_chat_id, `⏰ <b>Нагадування: робота №${esc(o.no)}</b>\nЗдати до <b>${dmy(dl)}</b> — ${dd === 0 ? "<b>сьогодні</b>" : dd === 1 ? "<b>завтра</b>" : "через 3 дні"}.`);
+    }
+    if (dd !== null && dd < 0) late.push(`• №${esc(o.no)} ${esc(o.name || "")} — дедлайн ${dmy(dl)} (${-dd} дн. тому)${o.executor_id ? `, ${esc((await staffById(o.executor_id))?.name || "виконавець")}` : ", без виконавця"}`);
+    // клієнту — друга частина оплати через 2 дні після погодження з керівником
+    const rest = (o.total || 0) - (o.paid1 || 0) - (o.paid2 || 0);
+    if (o.status >= 4 && (o.paid1 || 0) > 0 && !((o.paid2 || 0) > 0) && rest > 0 && o.passed3_at && !o.pay_reminded_at
+        && Date.now() - new Date(o.passed3_at).getTime() >= 2 * 864e5) {
+      let sent = false;
+      if (o.tg_chat_id) {
+        const kb: Kb | undefined = payReady() ? [[{ text: `💳 Оплатити ${fmt(rest)}`, url: nbuUrl(rest, payPurpose(o.no, "друга частина")) }]] : undefined;
+        sent = !!(await send(o.tg_chat_id, `👋 Нагадуємо про другу частину оплати за заявкою №${esc(o.no)} — <b>${fmt(rest)}</b>.\nКерівник уже погодив план і методологію, працюємо далі 💪${kb ? "\n\nКнопка нижче відкриє твій банк із заповненими реквізитами." : ""}`, kb))?.ok;
+      } else if (o.client_email) {
+        sent = await sendMail(o.client_email, o.name, `Друга частина оплати · заявка №${o.no}`, letter(`${firstName(o.name) ? esc(firstName(o.name)) + ", н" : "Н"}агадуємо про оплату`,
+          P(`Керівник погодив план і методологію — працюємо далі 💪`) + P(`Друга частина оплати за заявкою №${esc(o.no)}: <b>${fmt(rest)}</b>. Реквізити й QR-код — у твоєму кабінеті.`), "Відкрити кабінет", cabinet()));
+      }
+      if (sent) await db(`orders?id=eq.${o.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ pay_reminded_at: new Date().toISOString() }) });
+      unpaid.push(`• №${esc(o.no)} ${esc(o.name || "")} — ${fmt(rest)}${sent ? " (нагадування надіслано)" : " (немає Telegram/пошти — напиши сам(а))"}`);
+    }
+  }
+  if (late.length || unpaid.length) {
+    const t = `☀️ <b>Ранкове зведення</b>${late.length ? `\n\n🔥 <b>Прострочені роботи (${late.length}):</b>\n${late.join("\n")}` : ""}${unpaid.length ? `\n\n💳 <b>Чекають 2-гу частину оплати:</b>\n${unpaid.join("\n")}` : ""}`;
+    for (const ch of await adminChats()) await send(ch, t);
+  }
+}
+// ---------- Прохання оцінити після «Готово до захисту» ----------
+async function askReview(o: any) {
+  if (o.tg_chat_id) {
+    await send(o.tg_chat_id, `💛 Як тобі працювалося з Чілсесією? Оціни, будь ласка, від 1 до 5:`, [[1, 2, 3, 4, 5].map((n) => ({ text: `${n}⭐`, callback_data: `rv:${o.no}.${n}` }))]);
+  } else if (o.client_email) {
+    await sendMail(o.client_email, o.name, "Як тобі з нами? Оціни Чілсесію 💛", letter(`${firstName(o.name) ? esc(firstName(o.name)) + ", у" : "У"}спіху на захисті! 🎉`,
+      P("Твоя робота готова до захисту. Нам дуже важливо знати, як тобі працювалося з нами — це займе хвилину.") + P("Зайди в кабінет і постав оцінку від 1 до 5 ⭐"), "Оцінити", cabinet()));
+  } else return;
+  await db(`orders?id=eq.${o.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ review_asked_at: new Date().toISOString() }) });
 }
 async function mailReply(o: any, msg: any) {
   const key = env("BREVO_API_KEY");
@@ -404,6 +469,10 @@ async function ask(chat: number, st: State, from: any) {
       return send(chat, "Крок 10. Поділись номером телефону кнопкою нижче або напиши його текстом.", undefined, {
         reply_markup: { keyboard: [[{ text: "📱 Поділитися номером", request_contact: true }]], resize_keyboard: true, one_time_keyboard: true },
       });
+    case "heard": return send(chat, "Звідки ти про нас дізнався(-лася)? Це допоможе нам стати кращими 🙂", [
+      ...[0, 2, 4].map((i) => HEARD.slice(i, i + 2).map((h, j) => ({ text: h, callback_data: "hd:" + (i + j) }))),
+      [{ text: HEARD[6], callback_data: "hd:6" }],
+    ]);
     case "consent": {
       const site = cfg().site;
       return send(chat, `Крок 11. Останнє: ознайомся з <a href="${site || "https://t.me"}">публічним договором і політикою конфіденційності</a> на сайті.`, [[{ text: "✅ Приймаю умови (якщо мені немає 18 — маю згоду батьків)", callback_data: "ok:agree" }]]);
@@ -427,7 +496,7 @@ const NEXT: Record<string, (d: Record<string, any>) => string> = {
   level: () => "services", services: () => "subject", subject: (d) => d.level === "Школяр" ? "topic" : "area", area: () => "topic", topic: () => "pages", pages: () => "defense", defense: () => "research",
   research: (d) => d.research === "none" || d.research === "unknown" ? "uniq" : "rbase", rbase: () => "rfrom", rfrom: () => "rto",
   rto: (d) => d.research === "help" ? "rhelp" : "uniq", rhelp: (d) => (d.rhelp || []).includes(3) ? "prog" : "uniq", prog: () => "uniq", uniq: () => "name", name: () => "contact",
-  contact: () => "consent", consent: () => "confirm",
+  contact: () => "heard", heard: () => "consent", consent: () => "confirm",
 };
 async function advance(chat: number, st: State, from: any) {
   st.step = NEXT[st.step!](st.d || {});
@@ -444,7 +513,7 @@ async function submit(chat: number, st: State) {
     research: RESEARCH[d.research], research_base: d.rbase || null, research_from: d.rfrom || null, research_to: d.rto || null,
     research_help: d.research === "help" ? (d.rhelp || []).map((i: number) => TOOLS[i]).join("; ") || null : null,
     uniq: d.uniq || null, uniq_system: "Plag", source: "telegram", tg_chat_id: chat, contact_pref: "telegram",
-    pages: +d.pages || null, program: d.program || null, area: d.level === "Школяр" ? null : (d.area || null),
+    pages: +d.pages || null, program: d.program || null, channel: d.heard || null, area: d.level === "Школяр" ? null : (d.area || null),
   };
   let no = "";
   for (let i = 0; i < 3 && !no; i++) {
@@ -575,6 +644,11 @@ async function onMessage(m: any) {
     if (s === "rto" && d.rfrom && iso < d.rfrom) return send(chat, "Дата завершення не може бути раніше за дату початку.");
     d[s === "defense" ? "defense" : s] = iso; return advance(chat, st, from);
   }
+  if (s === "rv_text" && text && d.rv) {
+    await db(`reviews?order_id=eq.${d.rv}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ body: text.slice(0, 1000) }) });
+    st.step = "rv_pub"; await setState(chat, st);
+    return send(chat, "Дякуємо! 💛 Можна показати цей відгук на нашому сайті (тільки з твоїм ім'ям)?", [[{ text: "✅ Так, можна", callback_data: "rp:yes" }, { text: "Ні", callback_data: "rp:no" }]]);
+  }
   if (s && s !== "support") return send(chat, "Скористайся кнопками вище або /cancel, щоб почати спочатку.");
 
   // Вільне повідомлення клієнта із заявкою → у чат заявки
@@ -643,6 +717,23 @@ async function onCallback(q: any) {
     if (v === "tg" && from.username) { d.contact = "@" + from.username; await edit(chat, msgId, `Крок 10. Контакт — <b>@${esc(from.username)}</b>`); return advance(chat, st, from); }
     return send(chat, "Поділись номером кнопкою нижче або напиши його текстом.", undefined, { reply_markup: { keyboard: [[{ text: "📱 Поділитися номером", request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } });
   }
+  if (k === "hd" && st.step === "heard" && HEARD[+v]) { d.heard = HEARD[+v]; await edit(chat, msgId, `Звідки дізнались — <b>${esc(d.heard)}</b>`); return advance(chat, st, from); }
+  // Відгук: оцінка → текст → дозвіл показати на сайті
+  if (k === "rv") {
+    const [no, n] = v.split("."); const o = await orderByNo(no);
+    if (!o || String(o.tg_chat_id) !== String(chat) || !(+n >= 1 && +n <= 5)) return;
+    await db("reviews?on_conflict=order_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ order_id: o.id, rating: +n, name: (o.name || from.first_name || "").slice(0, 60), via: "telegram" }) });
+    await edit(chat, msgId, `Твоя оцінка: ${"⭐".repeat(+n)} Дякуємо!`);
+    await setState(chat, { step: "rv_text", d: { rv: o.id } });
+    return send(chat, "Напиши кілька слів про роботу з нами — що сподобалось, що покращити? ✍️", [[{ text: "Пропустити", callback_data: "rk:skip" }]]);
+  }
+  if (data === "rk:skip" && st.step === "rv_text") { await setState(chat, {}); await edit(chat, msgId, "Добре 🙂"); return send(chat, "Дякуємо, що були з нами! Успіху на захисті 💪", undefined, { reply_markup: MENU }); }
+  if (k === "rp" && st.step === "rv_pub" && d.rv) {
+    await db(`reviews?order_id=eq.${d.rv}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ can_publish: v === "yes" }) });
+    await setState(chat, {});
+    await edit(chat, msgId, v === "yes" ? "Дякуємо! Покажемо відгук на сайті лише з твоїм ім'ям 💛" : "Добре, відгук бачитимемо лише ми 🙂");
+    return send(chat, "Успіху на захисті! Якщо знадобимось — ми тут 💪", undefined, { reply_markup: MENU });
+  }
   if (data === "ok:agree" && st.step === "consent") { d.agreed = new Date().toISOString(); await edit(chat, msgId, "Крок 11. Умови договору — <b>прийнято ✅</b>"); return advance(chat, st, from); }
   if (data === "ok:send" && st.step === "confirm") { await edit(chat, msgId, "⏳ Надсилаю заявку…"); return submit(chat, st); }
   if (data === "ok:cancel") { await setState(chat, {}); await edit(chat, msgId, "Заявку скасовано."); return send(chat, "Меню 👇", undefined, { reply_markup: MENU }); }
@@ -651,6 +742,7 @@ async function onCallback(q: any) {
 // ---------- Події з бази ----------
 async function onDbEvent(ev: any) {
   if (ev.type === "MESSAGE") return onChatMessage(ev.record || {});
+  if (ev.type === "CRON") return daily();
   const c = cfg(), o = ev.record || {}, old = ev.old_record || {};
   const items = (Array.isArray(o.items) ? o.items : []).map((i: any) => i.t + (i.u === "page" ? ` × ${i.q} стор.` : i.u === "hr" ? ` × ${i.q} год` : i.u === "pc" ? ` × ${i.q} шт.` : "")).join("\n• ");
   if (ev.type === "INSERT" && c.admin) {
@@ -659,6 +751,7 @@ async function onDbEvent(ev: any) {
     return;
   }
   if (ev.type === "UPDATE") await onTeamEvent(o, old);
+  if (ev.type === "UPDATE" && o.status === STAGES.length - 1 && old.status !== o.status && !o.review_asked_at && !o.archived) await askReview(o);
   if (ev.type !== "UPDATE" || !o.tg_chat_id) return;
   const chat = o.tg_chat_id, rest = Math.max(0, (o.total || 0) - (o.paid1 || 0) - (o.paid2 || 0));
   if ((o.paid1 || 0) > 0 && !(old.paid1 > 0)) await send(chat, `💳 Передоплату ${fmt(o.paid1)} за заявкою №${esc(o.no)} отримано. Дякуємо!`);

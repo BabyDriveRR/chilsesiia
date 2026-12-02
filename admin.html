@@ -246,6 +246,7 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
       <a href="#chats" data-roles="owner manager">ICON:chat Чати<span class="badge nMsg"></span></a>
       <a href="#deadlines" data-roles="owner manager">ICON:cal Дедлайни<span class="badge nLate"></span></a>
       <a href="#team" data-roles="owner manager">ICON:team Команда</a>
+      <a href="#reviews" data-roles="owner manager">ICON:star Відгуки</a>
       <a href="#help" data-roles="owner manager">ICON:help Довідка</a>
       <a href="#finance" data-roles="owner">ICON:money Фінанси</a>
       <a href="#settings">ICON:gear Налаштування</a>
@@ -285,6 +286,14 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
       <div id="whoDoes"></div>
     </section>
 
+    <!-- ВІДГУКИ -->
+    <section data-view="reviews">
+      <div class="top"><h1>Відгуки</h1><button class="btn ghost sm" id="revRefresh" type="button">↻ Оновити</button></div>
+      <p class="mut" style="margin-bottom:14px">Клієнти оцінюють роботу після етапу «Готово до захисту» — у боті або в кабінеті на сайті. На сайті показуються лише ті, які клієнт дозволив і ти увімкнула «Показувати на сайті».</p>
+      <div class="kpis" id="revK" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
+      <div id="revList"></div>
+    </section>
+
     <!-- ДОВІДКА -->
     <section data-view="help">
       <div class="top"><h1>Довідка</h1></div>
@@ -322,6 +331,11 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
         <div class="panel"><h3>Надходження за останні 6 місяців</h3><div class="bars" id="bars"></div></div>
         <div class="panel"><h3>Податки за квартал (ФОП 3 група)</h3><div class="tax" id="tax"></div>
           <p class="small" style="margin-top:12px">Орієнтовний розрахунок: єдиний податок 5% і військовий збір 1% від доходу, ЄСВ — мінімальний за 2026 рік. Звіряйте з бухгалтером.</p></div>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <h3>Звідки приходять клієнти <span class="small" style="font-weight:600">усі заявки</span></h3>
+        <div id="srcChart"></div>
+        <p class="small" style="margin-top:10px">Заявки й оплати за джерелом із форми на сайті, бота та «Звідки» в ручних заявках. Показує, куди варто вкладати маркетинговий бюджет.</p>
       </div>
       <div class="panel" style="margin-top:14px">
         <h3>Розподіл доходу за квартал</h3>
@@ -461,6 +475,7 @@ const SHORT  = ["Нова","Передоплата","Планування","У �
 const ICONS = {
   list:'<path d="M4 6h16M4 12h16M4 18h10"/>',
   chat:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+  star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   help:'<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/>',
   team:'<path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6"/>',
   cal:'<path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/>',
@@ -717,6 +732,9 @@ const HELP = [
   ["Змінити етап, суму, позначити оплату", "Картка заявки: «Етап» — натисни потрібний крок; «Оплата» → «Погоджена вартість» → Зберегти; передоплату/другу частину — «Позначити отриманою»."],
   ["Колір і день/ніч", "Налаштування → «Колір адмінки»: червона, зелена, фіолетова; 🌙 Ніч / ☀️ День. Запам'ятовується на кожному пристрої окремо."],
   ["Команда, рейтинг, доступ", "«Команда» — рейтинг і хто що веде. Додати людину чи дати вхід — Налаштування → Команда (лише власниця). Telegram члена команди прив'язується посиланням із його картки."],
+  ["Автоматичні нагадування", "Щодня о 9:00 бот сам: нагадує виконавцю про здачу за 3 дні, за 1 день і в день дедлайну; пише власниці й менеджеру «Ранкове зведення» — прострочені роботи й хто ще не сплатив 2-гу частину; через 2 дні після того, як заявка пройшла етап «Погодження з керівником» (клієнт надіслав погоджений зміст/вступ з методами), нагадує клієнту про другу частину оплати — один раз, у бот або на пошту."],
+  ["Відгуки", "Коли заявка переходить на етап «Готово до захисту», клієнт отримує прохання оцінити 1–5 (у бот або листом із посиланням у кабінет), може написати відгук і дозволити показ на сайті. Меню «Відгуки»: середня оцінка, усі відгуки, галочка «Показувати на сайті» (лише для тих, хто дозволив). Показані відгуки з'являються на головній сторінці сайту."],
+  ["Звідки приходять клієнти", "На сайті й у боті клієнт обирає, звідки дізнався (Instagram, TikTok, Telegram, Google, друг, одногрупники/викладач, інше). У ручній заявці — поле «Звідки». Фінанси → «Звідки приходять клієнти»: скільки заявок, скільки оплатили й сума з кожного джерела — так видно, куди вкладати 15% на маркетинг."],
   ["Хто що бачить", "Власниця — все. Менеджер — заявки, клієнтів, ціни для клієнтів, чати; не бачить фінансів, ставок і оплати авторам. Виконавець — лише затверджені роботи (вільні й свої), без контактів клієнта й цін для клієнта."]
  ]],
  ["Питання клієнтів — готові відповіді", [
@@ -770,6 +788,26 @@ $("aiF").addEventListener("submit", async e=>{ e.preventDefault(); const q=$("ai
   AI[AI.length-1] = {role:"assistant",content:ans,err}; aiDraw(); });
 $("aiQ").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); $("aiF").requestSubmit(); } });
 $("aiLog").addEventListener("click",e=>{ const b=e.target.closest("[data-copy]"); if(b){ copy(b.dataset.copy); } });
+
+/* ---------- Відгуки ---------- */
+let REVIEWS = [];
+async function loadReviews(){
+  if(!LIVE){ REVIEWS = ls.get("reviews",null) || [{id:"r1",order_id:"demo-4",rating:5,body:"Дуже допомогли зі статистикою, все пояснили!",name:"Софія",can_publish:true,published:false,via:"telegram",created_at:new Date().toISOString()},{id:"r2",order_id:"demo-5",rating:4,body:"Швидко й зрозуміло.",name:"Тарас",can_publish:false,published:false,via:"site",created_at:new Date(Date.now()-864e5*5).toISOString()}]; return; }
+  const { data, error } = await sb.from("reviews").select("*").order("created_at",{ascending:false}).limit(200); if(error){ console.error(error); return; } REVIEWS = data||[];
+}
+function renderReviews(){
+  if(!$("revList")) return;
+  const n = REVIEWS.length, avg = n ? REVIEWS.reduce((a,r)=>a+r.rating,0)/n : 0, pub = REVIEWS.filter(r=>r.published&&r.can_publish).length;
+  $("revK").innerHTML = `<div class="kpi hot"><span>Середня оцінка</span><b>${n?avg.toFixed(1).replace(".",","):"—"} ★</b></div><div class="kpi"><span>Відгуків</span><b>${n}</b></div><div class="kpi"><span>На сайті</span><b>${pub}</b></div>`;
+  $("revList").innerHTML = n ? REVIEWS.map(r=>{ const o = orders.find(x=>x.id===r.order_id);
+    return `<div class="sec" style="margin-top:10px"><div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center"><span style="color:#ffb547;font-size:18px;letter-spacing:2px">${"★".repeat(r.rating)}${"☆".repeat(5-r.rating)}</span><span class="small">${esc(r.name||o?.name||"Клієнт")}${o?` · №${esc(o.no)}`:""} · ${r.via==="telegram"?"бот":"сайт"} · ${new Date(r.created_at).toLocaleDateString("uk-UA")}</span></div>
+      <p style="margin:10px 0;white-space:pre-wrap">${r.body?esc(r.body):'<span class="mut">Без тексту</span>'}</p>
+      ${r.can_publish ? `<label class="check" style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" data-pub="${esc(r.id)}" ${r.published?"checked":""} ${r.body?"":"disabled"} style="width:20px;height:20px;min-height:0"> Показувати на сайті${r.body?"":" (немає тексту)"}</label>` : `<p class="small">Клієнт не дозволив публікувати — бачите лише ви.</p>`}</div>`; }).join("") : `<div class="empty">Відгуків поки немає. Вони з'являться, коли клієнти дійдуть до етапу «Готово до захисту».</div>`;
+}
+$("revList").addEventListener("change", async e=>{ const c=e.target.closest("[data-pub]"); if(!c) return; const r=REVIEWS.find(x=>x.id===c.dataset.pub); if(!r) return; r.published=c.checked;
+  if(LIVE){ const { error } = await sb.from("reviews").update({published:c.checked}).eq("id",r.id); if(error){ toast("Не збережено"); return; } } else ls.set("reviews",REVIEWS);
+  toast(c.checked?"Показується на сайті":"Прибрано з сайту"); renderReviews(); });
+$("revRefresh").onclick = async ()=>{ await loadReviews(); renderReviews(); };
 
 /* ---------- Чат із клієнтом ---------- */
 let MSGS = [];
@@ -977,7 +1015,13 @@ function quarterOptions(){
   for(let i=0;i<6;i++){ let q=cur.q-i, y=cur.y; while(q<1){q+=4;y--;} opts.push(`${y}-${q}`); }
   $("qSel").innerHTML = opts.map(v=>{ const [y,q]=v.split("-"); return `<option value="${v}">${q} квартал ${y}</option>`; }).join("");
 }
-function renderFinance(){
+function renderSources(){
+  const el = $("srcChart"); if(!el) return;
+  const g = {}; orders.forEach(o=>{ const k = o.channel || (o.source==="telegram"?"Telegram-бот (не вказано)":o.source==="manual"?"Вручну (не вказано)":"Не вказано"); const x = g[k] || (g[k]={n:0,paid:0,sum:0}); x.n++; const pd=(o.paid1||0)+(o.paid2||0); if(pd>0){ x.paid++; x.sum+=pd; } });
+  const rows = Object.entries(g).sort((a,b)=>b[1].sum-a[1].sum||b[1].n-a[1].n); const mx = Math.max(1,...rows.map(r=>r[1].n));
+  el.innerHTML = rows.length ? `<div style="display:grid;gap:10px">`+rows.map(([k,x])=>`<div><div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:4px"><b>${esc(k)}</b><span class="mut">${x.n} ${x.n===1?"заявка":x.n<5?"заявки":"заявок"} · оплатили ${x.paid} (${x.n?Math.round(x.paid/x.n*100):0}%) · <b style="color:var(--ink)">${fmt(x.sum)}</b></span></div><div style="height:10px;background:var(--s2);border-radius:6px;overflow:hidden"><i style="display:block;height:100%;width:${Math.round(x.n/mx*100)}%;background:var(--acc)"></i></div></div>`).join("")+`</div>` : `<div class="empty">Даних поки немає.</div>`;
+}
+function renderFinance(){ renderSources();
   const [y,q] = $("qSel").value.split("-").map(Number);
   const inQ = payments().filter(p=>{ const d=new Date(p.date); return d.getFullYear()===y && Math.floor(d.getMonth()/3)+1===q; });
   const income = inQ.reduce((s,p)=>s+p.amount,0);
@@ -1059,7 +1103,7 @@ setMode(document.documentElement.dataset.mode||"dark");
 $("myPwSave").onclick = async ()=>{ const v=$("myPw").value; if(v.length<8){ toast("Від 8 символів"); return; } if(!LIVE){ toast("У демо не працює"); return; } const { error } = await sb.auth.updateUser({ password:v }); if(error) toast("Не вдалося: "+error.message); else { $("myPw").value=""; toast("Пароль змінено"); } };
 
 /* ---------- Нова заявка вручну (особисті, знайомі тощо) ---------- */
-const CHANNELS = ["Особисто","Знайомі","Instagram","TikTok","Telegram","Інше"];
+const CHANNELS = ["Особисто","Знайомі","Instagram","TikTok","Telegram","Google / пошук","Друг або знайомі","Одногрупники / викладач","Інше"];
 function openNewOrder(){
   openId = null;
   $("drawer").innerHTML = `
@@ -1166,8 +1210,8 @@ function applyRole(){
 }
 
 /* ---------- Роутинг і старт ---------- */
-const VIEWS=["orders","jobs","chats","deadlines","team","help","finance","settings"];
-const ALLOWED = { owner:["orders","chats","deadlines","team","help","finance","settings"], manager:["orders","chats","deadlines","team","help","settings"], executor:["jobs","settings"] };
+const VIEWS=["orders","jobs","chats","deadlines","team","reviews","help","finance","settings"];
+const ALLOWED = { owner:["orders","chats","deadlines","team","reviews","help","finance","settings"], manager:["orders","chats","deadlines","team","reviews","help","settings"], executor:["jobs","settings"] };
 function route(){
   const ok = ALLOWED[ME.role]||["settings"], h = location.hash.slice(1);
   const v = ok.includes(h) ? h : ok[0];
@@ -1176,7 +1220,7 @@ function route(){
   if(openId) closeOrder();
   window.scrollTo(0,0);
 }
-function refreshAll(){ renderProfile(); if(ME.role==="executor"){ renderJobs(); return; } renderKpis(); renderList(); renderChats(); renderHelp(); renderDeadlines(); renderTeamPage(); if(isOwner()){ renderFinance(); renderTeam(); } }
+function refreshAll(){ renderProfile(); if(ME.role==="executor"){ renderJobs(); return; } renderKpis(); renderList(); renderChats(); renderHelp(); renderReviews(); renderDeadlines(); renderTeamPage(); if(isOwner()){ renderFinance(); renderTeam(); } }
 window.addEventListener("hashchange",route);
 $("refresh").onclick = async ()=>{ await DB.load(); await DB.loadTeam(); refreshAll(); toast("Оновлено"); };
 
@@ -1189,7 +1233,7 @@ async function showApp(){
   $("whoName").innerHTML = `<span>${esc(ME.name)}</span> <span class="mut" style="font-weight:600">(${ROLE_NAME[ME.role]})</span>` + (LIVE?"":`<div class="small mut" style="font-weight:500">демо</div>`);
   $("logout").hidden = !LIVE;
   applyRole();
-  if(ME.role==="executor") await DB.loadJobs(); else { await DB.load(); quarterOptions(); }
+  if(ME.role==="executor") await DB.loadJobs(); else { await DB.load(); quarterOptions(); await loadReviews(); }
   refreshAll(); route();
   const hm = location.hash.match(/^#o=([0-9a-f-]{36})$/i); if(hm && orders.some(o=>o.id===hm[1])){ history.replaceState(null,"","#orders"); route(); openOrder(hm[1]); }
   if(LIVE && ME.role!=="executor") sb.channel("chat-msgs").on("postgres_changes",{ event:"INSERT", schema:"public", table:"messages" }, p=>onNewMsg(p.new)).subscribe();

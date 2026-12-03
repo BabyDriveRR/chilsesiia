@@ -1197,7 +1197,12 @@ async function cabPick(id){
       if(error){ toast("Не вдалося надіслати. Спробуй ще раз."); return; }
       o.reviewed = true; $("rateBox").innerHTML = "<b>Дякуємо за відгук! 💛</b>"; }; }
   $("cFiles").onchange = ()=>{ const fs=[...$("cFiles").files]; $("cFl").textContent = fs.length ? "📎 "+fs.map(f=>f.name).join(", ") : "Можна надсилати методичку, чернетки, фото зауважень — до 20 МБ кожен файл."; };
-  $("cbox").onclick = async e=>{ const b=e.target.closest("[data-file]"); if(!b) return; const { data:u, error } = await sbc.storage.from("chat").createSignedUrl(b.dataset.file, 600, /\.(pdf|png|jpe?g|gif|webp|txt)$/i.test(b.dataset.name||"") ? undefined : { download: b.dataset.name || true }); if(error){ toast("Файл недоступний"); return; } window.open(u.signedUrl,"_blank","noopener"); };
+  $("cbox").onclick = async e=>{ const b=e.target.closest("[data-file]"); if(!b) return; const name = b.dataset.name || "file";
+    const { data:u, error } = await sbc.storage.from("chat").createSignedUrl(b.dataset.file, 600); if(error){ toast("Файл недоступний"); return; }
+    if(/\.(pdf|png|jpe?g|gif|webp|txt)$/i.test(name)){ window.open(u.signedUrl,"_blank","noopener"); return; }
+    try{ const blob = await fetch(u.signedUrl).then(r=>{ if(!r.ok) throw 0; return r.blob(); }); const href = URL.createObjectURL(blob);
+      const a=document.createElement("a"); a.href=href; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(href), 30000); }
+    catch(_){ toast("Не вдалося завантажити файл"); } };
   $("cF").onsubmit = async e=>{ e.preventDefault(); const t=$("cT").value.trim(), fs=[...$("cFiles").files]; if(!t && !fs.length) return;
     const btn = e.submitter; if(btn) btn.disabled = true;
     const files = [];

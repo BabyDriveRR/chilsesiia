@@ -1029,7 +1029,10 @@ async function initChat(o){
     const d=e.target.closest("[data-dl]"), b=e.target.closest("[data-file]"); if(!d && !b) return;
     if(!LIVE){ toast("У демо файли не зберігаються"); return; }
     const el = d||b, name = el.dataset.name || "file";
-    if(d){ const u = await MSG.url(d.dataset.dl, name); if(u){ const a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); } return; }
+    if(d){ const u = await MSG.url(d.dataset.dl); if(!u) return; d.disabled = true;
+      try{ const blob = await fetch(u).then(r=>{ if(!r.ok) throw 0; return r.blob(); }); const href = URL.createObjectURL(blob);
+        const a=document.createElement("a"); a.href=href; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(href), 30000); }
+      catch(_){ toast("Не вдалося завантажити файл"); } d.disabled = false; return; }
     // відкрити: PDF, фото, текст — у браузері; Word/Excel/PowerPoint — у переглядачі Microsoft Office
     const w = window.open("about:blank","_blank"); const u = await MSG.url(b.dataset.file); if(!u){ w?.close(); return; }
     const office = /\.(docx?|xlsx?|pptx?|odt|rtf)$/i.test(name) || /\.(docx?|xlsx?|pptx?|odt|rtf)$/i.test(b.dataset.file);

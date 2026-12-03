@@ -703,7 +703,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
     <a href="mailto:chilsesiia@gmail.com" aria-label="Пошта"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg><span>Пошта<small>chilsesiia@gmail.com</small></span></a>
   </div>
   <div class="chill"><img class="stk" data-stk="hottub" alt="">Менеджер 9:00–22:00, бот 24/7 — а потім чіл</div>
-  <div class="legal"><a href="#" data-doc="offer">Публічний договір</a> · <a href="#" data-doc="privacy">Політика конфіденційності</a><br><span class="f-name"></span><br>Ми надаємо консультаційні, редакторські та освітні послуги і не виконуємо навчальні роботи замість здобувачів освіти.</div>
+  <div class="legal"><a href="#" data-doc="offer">Публічний договір</a> · <a href="#" data-doc="privacy">Політика конфіденційності</a><br>© <span id="cpYear">2026</span> Чілсесія · chilsesiia.com.ua. Усі права захищено. Тексти, дизайн, логотип і стікери з бобром не можна копіювати без нашого дозволу.<br><span class="f-name"></span><br>Ми надаємо консультаційні, редакторські та освітні послуги і не виконуємо навчальні роботи замість здобувачів освіти.</div>
 </div></footer>
 
 <div class="toast" id="toast" role="status"></div>
@@ -1454,5 +1454,6 @@ if(!store.get("promoSeen",false)) setTimeout(openPromo, 1200); else setTimeout(r
 
 }
 </script>
+<script>try{document.getElementById("cpYear").textContent=Math.max(2026,new Date().getFullYear())}catch(_){}</script>
 </body>
 </html>

@@ -782,6 +782,7 @@ const HELP = [
   ["Команда, рейтинг, доступ", "«Команда» — рейтинг і хто що веде. Додати людину чи дати вхід — Налаштування → Команда (лише власниця). Telegram члена команди прив'язується посиланням із його картки."],
   ["Автоматичні нагадування", "Щодня о 9:00 бот сам: нагадує виконавцю про здачу за 3 дні, за 1 день і в день дедлайну; пише власниці й менеджеру «Ранкове зведення» — прострочені роботи й хто ще не сплатив 2-гу частину; через 2 дні після того, як заявка пройшла етап «Погодження з керівником» (клієнт надіслав погоджений зміст/вступ з методами), нагадує клієнту про другу частину оплати — один раз, у бот або на пошту."],
   ["Відгуки", "Коли заявка переходить на етап «Готово до захисту», клієнт отримує прохання оцінити 1–5 (у бот або листом із посиланням у кабінет), може написати відгук і дозволити показ на сайті. Меню «Відгуки»: середня оцінка, усі відгуки, галочка «Показувати на сайті» (лише для тих, хто дозволив). Показані відгуки з'являються на головній сторінці сайту."],
+  ["Як змінити дані заявки", "Відкрий заявку → розділ «Про роботу» → «✏️ Змінити дані». Можна змінити ім'я й контакт клієнта, предмет, напрям, тему, обсяг, дату захисту, унікальність, послуги, суму й коментар. Сума сама не перераховується, поки не зміниш послуги чи напрям або не натиснеш «Порахувати» — тож погоджену ціну випадково не зіб'єш. Якщо оплату автору не міняли вручну, вона оновиться разом із сумою. Клієнту нічого не надсилається — про зміни напиши йому в чат."],
   ["ШІ відповідає клієнтам у чаті", "У чатах заявок (кабінет на сайті й Telegram) клієнту спершу відповідає 🤖 ШІ-помічник: пояснює етапи, оплату, терміни й формат роботи за цією довідкою, уточнює та сам записує в заявку тему, обсяг, дату захисту, базу дослідження й вимоги (нотатки з позначкою 🤖 — у полі нотаток). Ціни називає лише «від» і каже, що остаточну суму підтвердить менеджер. Якщо питання поза довідкою, про знижку, повернення, скаргу чи нестандартне — ШІ кличе менеджера: тобі в Telegram приходить «🙋 Потрібна допомога менеджера», а в адмінці чат позначено 🙋 і він у фільтрі «Чекають відповіді». Клієнт теж може натиснути «Покликати менеджера». Щойно менеджер пише в чат — ШІ в цій заявці замовкає; повернути його можна кнопкою над чатом. Загальний вимикач — Налаштування → «ШІ відповідає клієнтам»."],
   ["Мої платежі й нагадування про оплату", "Фінанси → «Мої платежі»: домен, DNS nic.ua, ЄСВ, єдиний податок — з датою, сумою й посиланням, де оплатити. За 14, 7, 3, 1 день і в день оплати бот пише власнику в Telegram, а вгорі «Заявок» з'являється жовта плашка. Після оплати натисни «✓ Оплачено» — дата перенесеться на наступний період. Там само видно, скільки місця зайнято в Supabase (файли з 1 ГБ, база з 500 МБ); з 80% — попередження, час на тариф Pro (~25 $/міс). Бачить лише власник."],
   ["Звідки приходять клієнти", "На сайті й у боті клієнт обирає, звідки дізнався (Instagram, TikTok, Telegram, Google, друг, одногрупники/викладач, інше). У ручній заявці — поле «Звідки». Фінанси → «Звідки приходять клієнти»: скільки заявок, скільки оплатили й сума з кожного джерела — так видно, куди вкладати 15% на маркетинг."],
@@ -1056,7 +1057,7 @@ function openOrder(id){
     </div>
     <div class="sec"><h3>Що замовлено</h3><div class="items">${itemsArr(o).map(i=>`<div><span>${esc(i.t)}${i.u&&i.u!=="fix"?" × "+esc(i.q)+(i.u==="page"?" стор.":" год"):""}</span><span>${i.p?fmt(i.p*(i.u==="fix"?1:i.q)):'<span class="okc">входить</span>'}</span></div>`).join("") || '<p class="small">—</p>'}
       ${o.promo?`<div><span class="mut">Промокод</span><span>${esc(o.promo)}</span></div>`:""}</div></div>
-    <div class="sec"><h3>Про роботу</h3><dl class="kv">
+    <div class="sec"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px">Про роботу <button class="btn ghost sm" type="button" id="dEdit">✏️ Змінити дані</button></h3><dl class="kv">
       <dt>Джерело</dt><dd>${o.source==="telegram"?"Telegram-бот":o.source==="manual"?"Додано вручну":"Сайт"}</dd><dt>Сповіщення</dt><dd>${o.tg_chat_id?'<span class="okc">🔔 Telegram підключено</span>':'<span class="mut">не підключено</span>'}</dd>
       <dt>Рівень</dt><dd>${esc(o.level||"—")}</dd><dt>Предмет</dt><dd>${esc(o.subject||"—")}</dd>${o.area?`<dt>Напрям</dt><dd>${esc(areaTxt(o.area))}</dd>`:""}<dt>Тема</dt><dd>${esc(o.topic||"—")}</dd><dt>Обсяг</dt><dd>${o.pages?o.pages+" стор.":"—"}</dd>${o.ready?`<dt>Що вже є</dt><dd>${esc(o.ready)}</dd>`:""}
       <dt>Захист / здача</dt><dd>${dmy(o.defense)}</dd><dt>Унікальність</dt><dd>${esc(o.uniq||"за вимогами закладу")} · перевірка в Plag</dd><dt>Дослідження</dt><dd>${esc(o.research||"—")}</dd>
@@ -1113,6 +1114,7 @@ function openOrder(id){
   $("stPrev").onclick = ()=>setStatus(o.status-1);
   $("stNext").onclick = ()=>setStatus(o.status+1);
   $("stRedo").onclick = ()=>setStatus(REDO, `${new Date().toLocaleDateString("uk-UA")}: викладач повернув на правки`);
+  $("dEdit").onclick = ()=> openNewOrder(o);
   $("saveTotal").onclick = async ()=>{ const v=Math.max(0,parseInt($("dTotal").value)||0), patch={total:v};
     // оплата автору йде за ціною: якщо її не міняли вручну, перераховуємо пропорційно новій сумі
     if(+o.executor_pay>0 && +o.executor_pay===execPayDefault(o)) patch.executor_pay = execPayDefault({...o,total:v});
@@ -1246,10 +1248,11 @@ $("myPwSave").onclick = async ()=>{ const v=$("myPw").value; if(v.length<8){ toa
 
 /* ---------- Нова заявка вручну (особисті, знайомі тощо) ---------- */
 const CHANNELS = ["Особисто","Знайомі","Instagram","TikTok","Telegram","Google / пошук","Друг або знайомі","Одногрупники / викладач","Інше"];
-function openNewOrder(){
-  openId = null;
+function openNewOrder(E){
+  E = E && E.id ? E : null; // E — заявка для редагування
+  openId = E ? E.id : null;
   $("drawer").innerHTML = `
-    <div class="dh"><div><h2>Нова заявка</h2><p class="small">Для замовлень, що прийшли в особисті, від знайомих тощо</p></div><button class="x" type="button" id="dClose" aria-label="Закрити">✕</button></div>
+    <div class="dh"><div><h2>${E?`Змінити дані · №${esc(E.no)}`:"Нова заявка"}</h2><p class="small">${E?"Зміни збережуться в заявці. Клієнту нічого не надсилається — за потреби напиши йому в чат.":"Для замовлень, що прийшли в особисті, від знайомих тощо"}</p></div><button class="x" type="button" id="dClose" aria-label="Закрити">✕</button></div>
     <form id="noForm">
     <div class="sec"><h3>Клієнт</h3>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
@@ -1275,25 +1278,45 @@ function openNewOrder(){
       </div>
       <p class="small" style="margin-top:6px">Супровід курсової, дипломної чи магістерської включає редагування, статистику й перевірку — вони рахуються як «входить». Суму можна змінити вручну.</p></div>
     <div class="sec"><h3>Коментар</h3><textarea id="noMsg" rows="3" maxlength="4000" placeholder="Що вже є, вимоги, домовленості…"></textarea></div>
-    <div class="sec"><button class="btn acc" type="submit" id="noSave">Створити заявку</button></div>
+    <div class="sec" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn acc" type="submit" id="noSave">${E?"Зберегти зміни":"Створити заявку"}</button>${E?`<button class="btn ghost" type="button" id="noCancel">Скасувати</button>`:""}</div>
     </form>`;
   $("drawer").classList.add("on"); $("scrim").hidden = false;
-  $("dClose").onclick = closeOrder;
+  $("dClose").onclick = E ? ()=>openOrder(E.id) : closeOrder;
+  if(E){ // заповнити форму даними заявки
+    $("noCancel").onclick = ()=>openOrder(E.id);
+    const set = (id,v)=>{ const el=$(id); if(v==null || !el) return; if(el.tagName==="SELECT" && ![...el.options].some(o=>o.value===String(v))) el.add(new Option(String(v))); el.value = v; };
+    set("noName",E.name); set("noContact",E.contact); set("noLevel",E.level); set("noSubject",E.subject); set("noArea",E.area||"other"); set("noPages",E.pages); set("noTopic",E.topic); set("noDefense",E.defense); set("noUniq",E.uniq); set("noMsg",E.message); set("noTotal",E.total||0);
+    if(E.channel){ if(![...$("noChannel").options].some(o=>o.value===E.channel)) $("noChannel").add(new Option(E.channel)); $("noChannel").value = E.channel; }
+    for(const it of itemsArr(E)){ const i = SVC.findIndex(x=>String(it.t||"").startsWith(x[0])); if(i<0) continue; const c=document.querySelector(`[data-svc="${i}"]`); if(c) c.checked=true; const q=document.querySelector(`[data-q="${i}"]`); if(q && it.q) q.value=it.q; }
+  }
   const items = () => { const pkg = [...document.querySelectorAll("[data-svc]:checked")].some(c=>PKG_RE.test(SVC[+c.dataset.svc][0]));
     return [...document.querySelectorAll("[data-svc]:checked")].map(c=>{ const i=+c.dataset.svc, x=SVC[i], q=x[2]==="fix"?1:Math.max(x[4]||1,+(document.querySelector(`[data-q="${i}"]`)?.value)||1);
       return { t:x[0], q, u:x[2], p: pkg && INCL_RE.test(x[0]) ? 0 : x[1] }; }); };
   const calc = () => { const am = $("noLevel").value==="Школяр" ? 1 : (AREAS.find(a=>a[0]===$("noArea").value)?.[2]||1);
     $("noTotal").value = Math.round(items().reduce((s,i)=>s+i.p*(i.u==="fix"?1:i.q),0)*am/10)*10; };
-  $("noArea").onchange = calc; $("noLevel").onchange = calc;
+  let touched = !E; // під час редагування сума не перераховується сама, поки не зміниш послуги чи натиснеш «Порахувати»
+  const autoCalc = ()=>{ if(touched) calc(); };
+  $("noArea").onchange = ()=>{ touched=true; calc(); }; $("noLevel").onchange = ()=>{ touched=true; calc(); };
   $("noCalc").onclick = calc;
-  $("noSvc").addEventListener("change", e=>{ if(e.target.matches("[data-svc]")) calc(); });
-  $("noPages").oninput = ()=>{ const n=+$("noPages").value; if(n) document.querySelectorAll("[data-q]").forEach(q=>{ if(SVC[+q.dataset.q][2]==="page") q.value=Math.max(n,SVC[+q.dataset.q][4]||0); }); calc(); };
+  $("noSvc").addEventListener("change", e=>{ if(e.target.matches("[data-svc],[data-q]")){ touched=true; calc(); } });
+  $("noPages").oninput = ()=>{ const n=+$("noPages").value; if(n) document.querySelectorAll("[data-q]").forEach(q=>{ if(SVC[+q.dataset.q][2]==="page") q.value=Math.max(n,SVC[+q.dataset.q][4]||0); }); autoCalc(); };
   $("noForm").addEventListener("submit", async e=>{ e.preventDefault();
     const v = id => $(id).value.trim();
     const row = { no:String(Math.floor(100000+Math.random()*900000)), source:"manual", channel:$("noChannel").value, name:v("noName"), contact:v("noContact"),
       level:$("noLevel").value, area: $("noLevel").value==="Школяр" ? null : $("noArea").value, subject:v("noSubject")||null, topic:v("noTopic")||null, pages:+$("noPages").value||null, defense:$("noDefense").value||null,
       uniq:v("noUniq")||null, uniq_system:"Plag", items:items(), total:Math.max(0,+$("noTotal").value||0), message:v("noMsg")||null, link_code:rnd(10) };
     if(!row.items.length && !row.total){ toast("Обери хоча б одну послугу або вкажи суму"); return; }
+    if(E){
+      const patch = { ...row }; delete patch.no; delete patch.source; delete patch.link_code;
+      // послуги, яких немає у формі (старі), лишаємо як були, якщо нічого не обрано наново
+      // послуги, яких уже немає в прайсі (напр. старі), зберігаємо як були
+      const legacy = itemsArr(E).filter(it=>!SVC.some(x=>String(it.t||"").startsWith(x[0])));
+      patch.items = [...patch.items, ...legacy];
+      if(+E.executor_pay>0 && +E.executor_pay===execPayDefault(E)) patch.executor_pay = execPayDefault({...E,...patch});
+      $("noSave").disabled = true; const ok = await DB.update(E.id, patch); $("noSave").disabled = false;
+      if(ok){ toast(patch.executor_pay!==undefined && patch.executor_pay!==E.executor_pay ? "Дані й оплату автору оновлено" : "Дані заявки оновлено"); refreshAll(); openOrder(E.id); }
+      return;
+    }
     $("noSave").disabled = true;
     const o = await DB.create(row); $("noSave").disabled = false;
     if(o){ toast("Заявку №"+o.no+" створено"); refreshAll(); openOrder(o.id); }

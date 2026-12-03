@@ -887,8 +887,7 @@ begin
       where lower(c.email) = em and b.used_order is null and (f.paid1 > 0 or f.paid2 > 0)
       order by b.created_at limit 1;
     if bon is not null then
-      new.discount := 'refb'; new.base_total := base; new.total := round(base * 0.9 / 10.0)::int * 10;
-      update public.ref_bonuses set used_order = new.id where id = bon;
+      new.discount := 'refb'; new.base_total := base; new.total := round(base * 0.9 / 10.0)::int * 10;  -- бонус позначає orders_ref_link
     end if;
   end if;
   return new;
@@ -902,6 +901,12 @@ language plpgsql security definer set search_path = public as $$
 begin
   if new.discount = 'ref' then
     insert into public.ref_bonuses (code, friend_order) values (upper(trim(new.promo)), new.id) on conflict do nothing;
+  elsif new.discount = 'refb' then
+    update public.ref_bonuses set used_order = new.id where id = (
+      select b.id from public.ref_bonuses b join public.ref_codes c on c.code = b.code
+        join public.orders f on f.id = b.friend_order
+        where lower(c.email) = lower(new.client_email) and b.used_order is null and (f.paid1 > 0 or f.paid2 > 0)
+        order by b.created_at limit 1);
   end if;
   return null;
 end $$;

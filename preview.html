@@ -186,6 +186,8 @@ input::placeholder,textarea::placeholder{color:#5e5e66}
 .amt{font-size:32px;font-weight:800;line-height:1.1;white-space:nowrap}
 .pay .seg{margin-top:12px;background:var(--s2);width:100%}
 .req{display:grid;gap:8px;text-align:left}
+.paybox{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:14px}
+@media(max-width:520px){#payPanel>div:first-child{grid-template-columns:1fr!important}#payPanel>div:first-child>a:first-child{max-width:200px}}
 .req div{display:flex;align-items:center;gap:12px;background:var(--s2);border-radius:16px;padding:10px 10px 10px 16px}
 .req div span{flex:1;font-size:14px;line-height:1.35}
 .req div small{display:block;color:var(--mut);font-size:13px}
@@ -1169,6 +1171,7 @@ async function cabPick(id){
   const rest = Math.max(0,(o.total||0)-(o.paid1||0)-(o.paid2||0));
   $("cabChat").innerHTML = `<div class="panel" style="background:var(--s2)"><h3>Заявка №${esc(o.no)}</h3>
     <p class="small" style="margin-top:4px">Етап: <b>${esc(STAGES[o.status]?STAGES[o.status][0]:"")}</b> (${o.status+1} з ${STAGES.length})${o.total?` · вартість ${fmt(o.total)}${rest>0?`, залишок ${fmt(rest)}`:", оплачено"}`:""}</p>
+    ${cabPayHtml(o)}
     ${o.status===STAGES.length-1 && !o.reviewed ? `<div class="rate" id="rateBox"><b>💛 Як тобі працювалося з нами?</b><div class="stars" id="stars">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-pressed="false">★</button>`).join("")}</div>
       <textarea id="rvT" maxlength="1000" placeholder="Кілька слів: що сподобалось, що покращити?" style="min-height:70px"></textarea>
       <input id="rvN" maxlength="60" placeholder="Твоє ім'я для відгуку (необов'язково)" style="margin-top:8px">
@@ -1206,6 +1209,44 @@ async function cabPick(id){
     $("cT").value=""; $("cFiles").value=""; $("cFl").textContent = (o.ai_mode||"on")==="on" ? "✅ Надіслано. Відповідь з'явиться тут за хвилинку." : "✅ Надіслано. Менеджер відповість тут (зазвичай протягом 15 хвилин, 9:00–22:00).";
     if(!cabMsgs.some(x=>x.id===m.id)) cabMsgs.push(m); cabDraw(); };
 }
+/* ---------- Оплата в кабінеті ---------- */
+const cabPaid = o => (o.paid1||0)+(o.paid2||0);
+function cabPayHtml(o){
+  if(!(o.total>0)) return "";
+  const half = Math.round(o.total/2), rest = Math.max(0, o.total-cabPaid(o));
+  const sent = store.get("paySent",{})[o.id];
+  const row = (t, ok, amt) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><span>${t} · ${fmt(amt)}</span><b style="color:${ok?"var(--ok)":"var(--mut)"}">${ok?"✓ отримано":sent&&sent.k===t?"⏳ перевіряємо":"не оплачено"}</b></div>`;
+  const st = `<div style="margin:10px 0 0;font-size:14px">${row("Передоплата 50%", o.paid1>0, o.paid1||half)}${row("Друга частина", o.paid2>0 || (o.paid1>0 && rest<=0), o.paid2||Math.max(0,o.total-(o.paid1||half)))}</div>`;
+  if(rest<=0) return `<div class="paybox" style="margin-top:12px"><b style="color:var(--ok)">✅ Усе оплачено. Дякуємо!</b>${st}</div>`;
+  const first = !(o.paid1>0), amt = first ? half : rest;
+  const note = first ? "" : (o.status < 4 ? `<p class="small" style="margin-top:6px">Друга частина оплачується після того, як керівник погодить план і методологію — але можна й раніше.</p>` : "");
+  return `<div class="paybox" style="margin-top:12px"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><b>💳 Оплата</b><span style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn acc sm" type="button" id="payOpen" data-amt="${amt}" data-k="${first?"Передоплата 50%":"Друга частина"}">Оплатити ${first?"передоплату":"залишок"} ${fmt(amt)}</button>
+    ${first&&rest>half?`<button class="btn ghost sm" type="button" id="payFull" data-amt="${rest}" data-k="Уся сума">Одразу всю суму ${fmt(rest)}</button>`:""}</span></div>
+    ${note}${st}<div id="payPanel" hidden style="margin-top:12px"></div>
+    <p class="small" style="margin-top:8px">Статус оплати оновлюється, щойно менеджер побачить платіж (зазвичай протягом кількох годин, 9:00–22:00).</p></div>`;
+}
+function cabPayPanel(o, amt, kind){
+  const part = kind==="Друга частина" ? ", друга частина" : amt>=o.total ? "" : ", передоплата 50%";
+  const purpose = `Оплата консультаційних послуг згідно з договором-офертою, замовлення №${o.no}${part}, без ПДВ`;
+  const url = nbuUrl(amt, purpose);
+  let qr = ""; try{ const q = qrcode(0,"L"); q.addData(url); q.make(); qr = q.createSvgTag({cellSize:4,margin:0,scalable:true}); }catch(_){}
+  const rows = [["Отримувач",PAY.name],["IBAN",PAY.iban],["РНОКПП (ІПН)",PAY.code],["Сума",String(amt)],["Призначення платежу",purpose]];
+  $("payPanel").innerHTML = `<div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:start">
+    <a href="${url}" target="_blank" rel="noopener" aria-label="Відкрити оплату в банку" style="display:block;background:#fff;padding:8px;border-radius:12px;line-height:0">${qr}</a>
+    <div><p class="small" style="margin:0 0 8px">Відскануй QR камерою телефона або натисни кнопку — відкриється твій банк із заповненими реквізитами й сумою <b>${fmt(amt)}</b>.</p>
+      <a class="btn acc sm" href="${url}" target="_blank" rel="noopener">Оплатити в банку</a></div></div>
+    <div class="req" style="margin-top:10px">${rows.map((r,i)=>`<div><span><small>${esc(r[0])}</small><b>${esc(r[1])}</b></span><button class="cp" type="button" data-pc="${i}">Копіювати</button></div>`).join("")}</div>
+    <button class="btn ghost sm" type="button" id="payDone" style="margin-top:10px">✅ Я оплатив(ла)</button>`;
+  $("payPanel").hidden = false;
+  $("payPanel").querySelectorAll("[data-pc]").forEach(b=>b.onclick=()=>copy(rows[+b.dataset.pc][1]));
+  $("payDone").onclick = async ()=>{ $("payDone").disabled = true;
+    const { error } = await sbc.from("messages").insert({ order_id:o.id, sender:"client", via:"site", body:`💳 Я оплатив(ла): ${kind.toLowerCase()} ${fmt(amt)}. Перевірте, будь ласка.` });
+    if(error){ $("payDone").disabled=false; toast("Не вдалося. Спробуй ще раз."); return; }
+    const ps = store.get("paySent",{}); ps[o.id] = { k:kind, at:Date.now() }; store.set("paySent",ps);
+    toast("Дякуємо! Менеджер перевірить платіж і позначить його тут"); cabPick(o.id); };
+}
+document.addEventListener("click", e=>{ const b=e.target.closest("#payOpen,#payFull"); if(!b || !cabSel) return; const o=cabOrders.find(x=>x.id===cabSel); if(o) cabPayPanel(o, +b.dataset.amt, b.dataset.k); });
 function aiNoteHtml(o){
   const m = o.ai_mode||"on";
   if(m==="on") return `<div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between"><span class="small">🤖 Тут відповідає ШІ-помічник Чілсесії — швидко й цілодобово. Якщо потрібна людина — поклич менеджера.</span><button class="btn ghost sm" type="button" id="callMgr">👩‍💼 Покликати менеджера</button></div>`;

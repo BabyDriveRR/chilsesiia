@@ -682,6 +682,13 @@ const DB = {
 /* ---------- Похідні дані ---------- */
 const paid = o => (o.paid1||0)+(o.paid2||0);
 const itemsArr = o => Array.isArray(o.items) ? o.items : [];
+// терміновість як на сайті й у боті: від дати замовлення до захисту менше 7 днів ×1,2, менше 3 днів ×1,5 (крім погодинних)
+const urgK = (defense, from) => { if(!defense) return 1; const d = Math.round((new Date(defense) - from)/864e5); return d<3 ? 1.5 : d<7 ? 1.2 : 1; };
+function priceOf(o, k){ const am = o.level==="Школяр" ? 1 : (AREAS.find(a=>a[0]===o.area)?.[2]||1);
+  return Math.round(itemsArr(o).reduce((s,i)=>s+(+i.p||0)*(i.u==="fix"?1:(+i.q||1))*(i.u==="hr"?1:k),0)*am/10)*10; }
+function urgHint(o){ const k = urgK(o.defense, new Date(new Date(o.created_at).setHours(0,0,0,0))); if(k===1 || !itemsArr(o).length) return "";
+  const plain = priceOf(o,1), withU = priceOf(o,k); if(+o.total!==plain || withU===plain) return "";
+  return `<div class="aibar ho" style="margin-bottom:12px"><span>⏱ Захист менше ніж через ${k===1.5?3:7} днів від замовлення — за прайсом з терміновістю ×${String(k).replace(".",",")} це <b>${fmt(withU)}</b>, а зараз стоїть ${fmt(plain)}.</span><button class="btn ghost sm" type="button" id="applyUrg" data-v="${withU}">Застосувати ${fmt(withU)}</button></div>`; }
 const itemsText = o => itemsArr(o).map(i=>i.t).join(", ");
 const active = o => !o.archived && o.status<LAST;
 const initials = n => String(n||"?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
@@ -1041,7 +1048,7 @@ function openOrder(id){
     <div class="sec"><h3>Етап <span class="small" style="font-weight:600">натисніть на крок, щоб змінити</span><span class="saved" id="svSt">Збережено</span></h3><div class="steps" id="steps">${STAGES.map((s,i)=>`<button type="button" data-st="${i}" class="${i<o.status?"done":i===o.status?"cur":""}"><span class="ic">${i<o.status?"✓":i+1}</span>${s}</button>`).join("")}</div></div>
     <div class="sec"><h3>Виконавець і дедлайн <span class="saved" id="svEx">Збережено</span></h3>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
-        <div><label for="dDl">Здати до (внутрішній дедлайн)</label><input id="dDl" type="date" value="${esc(deadlineOf(o)||"")}"><p class="small" style="margin-top:4px">Захист: ${dmy(o.defense)} · авто — за 7 днів</p></div>
+        <div><label for="dDl">Здати до (внутрішній дедлайн для виконавця, на ціну не впливає)</label><input id="dDl" type="date" value="${esc(deadlineOf(o)||"")}"><p class="small" style="margin-top:4px">Захист: ${dmy(o.defense)} · авто — за 7 днів</p></div>
         <div><label for="dEx">Виконавець</label><select id="dEx"><option value="">— не призначено —</option>${STAFF.filter(x=>x.active!==false).map(x=>`<option value="${esc(x.id)}" ${x.id===o.executor_id?"selected":""}>${esc(x.name)}${x.id===ME.id?" (я)":""} · ${ROLE_NAME[x.role].toLowerCase()}${x.role==="executor"&&!x.tg_chat_id?" · без Telegram":""}</option>`).join("")}</select>
           ${o.executor_id&&o.taken_at?`<p class="small" style="margin-top:4px">${o.taken_via==="admin"?"Призначено":"Взяв(-ла) сам(а)"} ${new Date(o.taken_at).toLocaleDateString("uk-UA")}${o.taken_via==="bot"?" у боті":""}</p>`:""}</div>
       </div>
@@ -1056,7 +1063,7 @@ function openOrder(id){
       <p class="small" style="margin-top:8px">Після затвердження всі виконавці отримують роботу в Telegram (без контактів клієнта й цін) — хто перший натисне «Беру», той і веде. Або признач виконавця сам(а).</p>
     </div>
     <div class="sec"><h3>Оплата <span class="${rest<=0&&o.total?"okc":"mut"}" style="font-size:14px">${rest<=0&&o.total?"оплачено повністю":"залишок "+fmt(rest)}</span></h3>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:12px"><div><label for="dTotal">Погоджена вартість, ₴</label><input id="dTotal" type="number" min="0" step="10" value="${o.total||0}"></div><button class="btn ghost sm" type="button" id="saveTotal" style="min-height:44px">Зберегти</button></div>
+      ${urgHint(o)}<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:12px"><div><label for="dTotal">Погоджена вартість, ₴</label><input id="dTotal" type="number" min="0" step="10" value="${o.total||0}"></div><button class="btn ghost sm" type="button" id="saveTotal" style="min-height:44px">Зберегти</button></div>
       <div class="pay">
         ${[1,2].map(k=>`<div class="pb"><div class="h">${k===1?"Передоплата":"Друга частина"}${o["paid"+k]?`<span class="okc">✓</span>`:""}</div>
           <div class="f"><input type="number" min="0" id="pa${k}" value="${o["paid"+k]||Math.round((o.total||0)/2)}" aria-label="Сума"><input type="date" id="pd${k}" value="${o["paid"+k+"_at"]||iso(today())}" aria-label="Дата"></div>
@@ -1124,6 +1131,7 @@ function openOrder(id){
   $("stNext").onclick = ()=>setStatus(o.status+1);
   $("stRedo").onclick = ()=>setStatus(REDO, `${new Date().toLocaleDateString("uk-UA")}: викладач повернув на правки`);
   $("dEdit").onclick = ()=> openNewOrder(o);
+  if($("applyUrg")) $("applyUrg").onclick = ()=>{ $("dTotal").value = $("applyUrg").dataset.v; $("saveTotal").click(); };
   $("saveTotal").onclick = async ()=>{ const v=Math.max(0,parseInt($("dTotal").value)||0), patch={total:v};
     // оплата автору йде за ціною: якщо її не міняли вручну, перераховуємо пропорційно новій сумі
     if(+o.executor_pay>0 && +o.executor_pay===execPayDefault(o)) patch.executor_pay = execPayDefault({...o,total:v});
@@ -1303,7 +1311,8 @@ function openNewOrder(E){
     return [...document.querySelectorAll("[data-svc]:checked")].map(c=>{ const i=+c.dataset.svc, x=SVC[i], q=x[2]==="fix"?1:Math.max(x[4]||1,+(document.querySelector(`[data-q="${i}"]`)?.value)||1);
       return { t:x[0], q, u:x[2], p: pkg && INCL_RE.test(x[0]) ? 0 : x[1] }; }); };
   // терміновість як на сайті й у боті: до захисту менше 7 днів ×1,2, менше 3 днів ×1,5 (крім погодинних послуг)
-  const urg = () => { const v=$("noDefense").value; if(!v) return 1; const d=Math.round((new Date(v)-today())/864e5); return d<3 ? 1.5 : d<7 ? 1.2 : 1; };
+  const base = E ? new Date(new Date(E.created_at).setHours(0,0,0,0)) : today(); // терміновість — від дати замовлення до захисту
+  const urg = () => urgK($("noDefense").value, base);
   const calc = () => { const am = $("noLevel").value==="Школяр" ? 1 : (AREAS.find(a=>a[0]===$("noArea").value)?.[2]||1), k = urg();
     $("noTotal").value = Math.round(items().reduce((s,i)=>s+i.p*(i.u==="fix"?1:i.q)*(i.u==="hr"?1:k),0)*am/10)*10;
     $("noUrg").textContent = k>1 ? `Терміновість ×${String(k).replace(".",",")} — до захисту менше ${k===1.5?3:7} днів` : ""; };

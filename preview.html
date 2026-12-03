@@ -1032,6 +1032,7 @@ $("f").addEventListener("submit", async e=>{
   if(bad){ $("err").textContent = bad==="agree"?"Познач згоду з договором і політикою конфіденційності.":bad==="rsTo"&&$("rsTo").value?"Дата завершення дослідження не може бути раніше за дату початку.":bad.startsWith("rs")?"Вкажи базу і дати проведення дослідження.":bad==="contact"?"Вкажи нік у Telegram, напр. @username.":bad==="email"&&$("email").value?"Перевір адресу пошти.":"Заповни обов'язкові поля (*)."; $(bad).focus(); return; }
   if(rsVal()!=="none" && $("rsTo").value < $("rsFrom").value){ $("err").textContent="Дата завершення дослідження не може бути раніше за дату початку."; $("rsTo").focus(); return; }
   $("err").textContent = "";
+  renderCart(); // перерахувати суму з актуальною датою (деякі телефони не повідомляють про зміну дати одразу)
   let no = newNo();
   const pkg = isPkg(cart);
   const items = Object.keys(cart).map(id=>({t:byId[id].t,q:qOf(byId[id],cart[id]),u:byId[id].u,p:pkg&&INCL.includes(id)?0:byId[id].p}));

@@ -975,9 +975,19 @@ function msgHtml(m){
   return `<div class="msg ${m.sender==="staff"?"me":m.sender==="ai"?"ai":""}">${m.body?esc(m.body):""}${fl}<span class="mt">${esc(who)} · ${tShort(m.created_at)}</span></div>`;
 }
 function drawChat(){ const b=$("chatBox"); if(!b) return; b.innerHTML = MSGS.length ? MSGS.map(msgHtml).join("") : `<p class="small">Повідомлень ще немає.</p>`; b.scrollTop = b.scrollHeight; }
+// привітання для першого повідомлення менеджера в чаті заявки (за київським часом)
+function greeting(){
+  const h = +new Date().toLocaleString("en-GB",{ timeZone:"Europe/Kyiv", hour:"2-digit", hour12:false });
+  const g = h>=5 && h<11 ? "Доброго ранку" : h>=11 && h<18 ? "Доброго дня" : "Доброго вечора";
+  const nm = String(ME?.name||"").trim().split(/\s+/)[0];
+  return `${g}! ${nm?`Мене звати ${nm}. `:""}`;
+}
+const firstFromMe = () => !MSGS.some(m=>m.sender==="staff" && m.staff_id===ME.id);
+function prefillGreeting(){ const t=$("chatT"); if(!t || !firstFromMe()) return; if(!t.value.trim() || t.dataset.greet===t.value){ t.value = greeting(); t.dataset.greet = t.value; } }
 async function initChat(o){
   MSGS = []; const id = o.id;
-  MSGS = await MSG.list(id); if(openId!==id) return; drawChat(); MSG.read(o);
+  MSGS = await MSG.list(id); if(openId!==id) return; drawChat(); MSG.read(o); prefillGreeting();
+  $("chatT").onfocus = prefillGreeting;
   $("chatFiles").onchange = ()=>{ const n=$("chatFiles").files.length; $("chatFl").textContent = n ? `Файлів: ${n} — ${[...$("chatFiles").files].map(f=>f.name).join(", ")}` : ""; };
   $("tplBtn").onclick = ()=>{ const p=$("tplPop"); if(!p.hidden){ p.hidden=true; return; } p.innerHTML = `<input id="tplQ" placeholder="Пошук відповіді…" style="min-height:38px;margin-bottom:6px">`+clientAnswers().map((x,i)=>`<button type="button" data-tpl="${i}">${esc(x[0])}<span style="display:block;font-weight:500;font-size:12.5px;color:var(--mut);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x[1])}</span></button>`).join(""); p.hidden=false; const fr=$("chatF").getBoundingClientRect(); p.classList.toggle("down", fr.top < Math.min(420, innerHeight*.6)+16); p.scrollIntoView({block:"nearest"}); $("tplQ").focus({preventScroll:true});
     $("tplQ").oninput = ()=>{ const q=$("tplQ").value.toLowerCase(); p.querySelectorAll("[data-tpl]").forEach(b=>b.hidden = !!q && !(b.textContent+" "+clientAnswers()[+b.dataset.tpl][1]).toLowerCase().includes(q)); };

@@ -466,7 +466,7 @@ const linkChat = (id: string, chat: number) => db(`orders?id=eq.${id}`, { method
 // ---------- Команда: виконавці й менеджери ----------
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STAFF_COLS = "id,name,role,active,tg_chat_id,email,user_id";
-const JOB_COLS = "id,no,status,level,subject,topic,pages,items,ready,program,uniq,research,research_base,research_from,research_to,research_help,message,deadline,defense,executor_pay,executor_id,approved,archived,exec_msgs";
+const JOB_COLS = "id,no,status,level,subject,topic,pages,items,ready,program,uniq,research,research_base,research_from,research_to,research_help,message,notes,deadline,defense,executor_pay,executor_id,approved,archived,exec_msgs";
 const ROLE_NAME: Record<string, string> = { owner: "власник", manager: "менеджер", executor: "виконавець" };
 const STAFF_MENU = { keyboard: [[{ text: "📋 Мої роботи" }, { text: "🆕 Вільні роботи" }]], resize_keyboard: true, is_persistent: true };
 async function staffByChat(chat: number) {
@@ -500,6 +500,7 @@ function jobCard(o: any) {
     `\n📄 Обсяг: ${o.pages ? o.pages + " стор." : "уточнити"}${svc ? "\n🧾 " + esc(svc) : ""}${o.ready ? "\n📂 Що вже є: " + esc(o.ready) : ""}${res}` +
     `${o.program ? "\n🧮 Програма: " + esc(o.program) : ""}\n✅ Унікальність: ${esc(o.uniq || "за вимогами закладу")} (Plag)` +
     `${o.message ? "\n💬 " + esc(String(o.message).slice(0, 500)) : ""}` +
+    `${o.notes ? "\n📝 <b>Нотатки менеджера:</b> " + esc(String(o.notes).slice(0, 800)) : ""}` +
     `\n\n⏰ <b>Здати до: ${dmy(o.deadline || o.defense)}</b>${o.defense ? ` (захист ${dmy(o.defense)})` : ""}` +
     `${o.executor_pay > 0 ? `\n💰 Оплата тобі: ${fmt(o.executor_pay)}` : ""}`;
 }
@@ -935,7 +936,7 @@ async function onDbEvent(ev: any) {
   const items = (Array.isArray(o.items) ? o.items : []).map((i: any) => i.t + (i.u === "page" ? ` × ${i.q} стор.` : i.u === "hr" ? ` × ${i.q} год` : i.u === "pc" ? ` × ${i.q} шт.` : "")).join("\n• ");
   if (ev.type === "INSERT" && c.admin) {
     const kb: Kb | undefined = c.site ? [[{ text: "Відкрити адмінку", url: c.site + "/admin.html" }]] : undefined;
-    await send(c.admin, `🆕 <b>Нова заявка №${esc(o.no)}</b> · ${o.source === "telegram" ? "з Telegram" : o.source === "manual" ? `додано вручну${o.channel ? " (" + esc(o.channel) + ")" : ""}` : "з сайту"}\n\n👤 ${esc(o.name)} · ${esc(o.contact)}\n🎓 ${esc(o.level || "")} · ${esc(o.subject || "")}${o.topic ? "\n📌 " + esc(o.topic) : ""}\n📅 Захист: ${dmy(o.defense)}\n🔬 Дослідження: ${esc(o.research || "—")}\n✅ Унікальність: ${esc(o.uniq || "за вимогами")}\n\n• ${esc(items)}\n\n<b>${fmt(o.total)}</b>`, kb);
+    await send(c.admin, `🆕 <b>Нова заявка №${esc(o.no)}</b> · ${o.source === "telegram" ? "з Telegram" : o.source === "manual" ? `додано вручну${o.channel ? " (" + esc(o.channel) + ")" : ""}` : "з сайту"}\n\n👤 ${esc(o.name)} · ${esc(o.contact)}\n🎓 ${esc(o.level || "")} · ${esc(o.subject || "")}${o.topic ? "\n📌 " + esc(o.topic) : ""}\n📅 Захист: ${dmy(o.defense)}\n🔬 Дослідження: ${esc(o.research || "—")}\n✅ Унікальність: ${esc(o.uniq || "за вимогами")}${o.message ? "\n💬 " + esc(String(o.message).slice(0, 500)) : ""}\n\n• ${esc(items)}\n\n<b>${fmt(o.total)}</b>`, kb);
     return;
   }
   if (ev.type === "UPDATE") await onTeamEvent(o, old);

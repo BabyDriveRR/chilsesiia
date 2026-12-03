@@ -1093,7 +1093,7 @@ function openOrder(id){
       ${o.message?`<dt>Коментар клієнта</dt><dd>${esc(o.message)}</dd>`:""}
     </dl></div>
     <div class="sec"><h3>Повідомлення клієнту</h3><div class="tpl">${tpls.map((t,i)=>`<details><summary>${t[0]}</summary><pre>${esc(t[1])}</pre><button class="btn ghost sm" type="button" data-tpl="${i}">Копіювати текст</button></details>`).join("")}</div></div>
-    <div class="sec"><h3>Нотатки <span class="saved" id="svN">Збережено</span></h3><textarea id="dNotes" placeholder="Що просив керівник, домовленості, нагадування…">${esc(o.notes||"")}</textarea></div>
+    <div class="sec"><h3>Нотатки <span class="small" style="font-weight:600">бачить і виконавець — у боті та в «Роботах»</span> <span class="saved" id="svN">Збережено</span></h3><textarea id="dNotes" placeholder="Що просив керівник, домовленості, нагадування…">${esc(o.notes||"")}</textarea></div>
     <div class="sec"><h3>Статус замовлення <span class="saved" id="svSt2">Збережено</span></h3>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px">
         <select id="stSel" aria-label="Статус">${STAGES.map((s,i)=>`<option value="${i}" ${i===o.status?"selected":""}>${i+1}. ${s}</option>`).join("")}</select>
@@ -1396,7 +1396,7 @@ function jobHtml(j, kind){
     <div class="meta"><span class="pill">${esc(j.level||"")}</span><span class="pill">${j.pages?j.pages+" стор.":"обсяг уточнити"}</span>${j.program?`<span class="pill">${esc(j.program)}</span>`:""}<span class="pill">унікальність ${esc(j.uniq||"за вимогами")}</span>${kind!=="free"?`<span class="pill st${j.status}">${SHORT[j.status]}</span>`:""}</div>
     <div class="small">${esc(j.services||"")}</div>
     ${j.research&&j.research!=="немає"?`<div class="small">🔬 ${esc(j.research)}${j.research_base?" · "+esc(j.research_base):""}${j.research_help?" · допомога з: "+esc(j.research_help):""}</div>`:""}
-    ${j.ready?`<div class="small">📂 ${esc(j.ready)}</div>`:""}${j.message?`<div class="small">💬 ${esc(j.message)}</div>`:""}
+    ${j.ready?`<div class="small">📂 ${esc(j.ready)}</div>`:""}${j.message?`<div class="small">💬 ${esc(j.message)}</div>`:""}${j.notes?`<div class="small" style="white-space:pre-wrap">📝 <b>Нотатки менеджера:</b> ${esc(j.notes)}</div>`:""}
     <div><b class="${d!==null&&d<=3&&j.status<LAST?"late":""}">⏰ Здати до ${dmy(dl)}</b> <span class="mut small">· захист ${dmy(j.defense)}</span></div>
     ${kind==="free"?`<button class="btn acc sm" type="button" data-take="${esc(j.id)}" style="justify-self:start">✋ Беру</button>`:""}</div>`;
 }

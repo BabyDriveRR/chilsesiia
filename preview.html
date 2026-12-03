@@ -772,7 +772,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
 <p>Володілець персональних даних (тобто ми) — <span class="f-name"></span>, РНОКПП <span class="f-code"></span>. Політика складена відповідно до Закону України «Про захист персональних даних».</p>
 <h3>1. Які дані ми збираємо</h3><ul><li>Ім'я, телефон або ім'я в Telegram, e-mail.</li><li>Рівень навчання, предмет, напрям, тема, твої матеріали та файли.</li><li>Листування в чаті кабінету чи в Telegram-боті та файли, які ти надсилаєш (до 20 МБ кожен).</li><li>Для входу в кабінет — лише e-mail: ми надсилаємо одноразове посилання, паролів не зберігаємо. Щоб ти лишався в кабінеті, браузер зберігає технічний ключ входу на твоєму пристрої.</li><li>Відгук і оцінку, якщо ти їх залишиш, а також відповідь на питання «Звідки ти про нас дізнався?».</li><li>Дані про оплату з банківської виписки: ім'я платника, сума, дата, призначення. Номери карток ми не збираємо.</li></ul>
 <h3>2. Навіщо</h3><p>Щоб зв'язатися щодо заявки, листуватися й обмінюватися файлами, нагадувати про дедлайни та оплату, надати послуги, прийняти оплату і вести податковий облік. Відгук ми публікуємо на сайті лише з твого дозволу і тільки з іменем, яке ти вкажеш. Підстава — твоя згода у формі заявки та виконання договору. Рекламні розсилки — лише за окремою згодою.</p>
-<h3>3. Хто має доступ</h3><ul><li>Володілець і, за потреби, консультант — лише в обсязі, потрібному для послуги.</li><li>Сервіси, через які ми працюємо: GitHub Pages (хостинг сайту), Supabase (база заявок, чат, файли, вхід у кабінет), Brevo (листи на e-mail), Telegram (бот і повідомлення), Anthropic (ШІ-помічник, яким користується команда для підготовки відповідей), банк. Їхні сервери можуть бути розташовані за межами України; вони обробляють дані лише для роботи нашого сервісу.</li><li>Державні органи — лише у випадках, передбачених законом.</li></ul><p>Ми не продаємо і не передаємо дані для реклами.</p>
+<h3>3. Хто має доступ</h3><ul><li>Володілець і, за потреби, консультант — лише в обсязі, потрібному для послуги.</li><li>Сервіси, через які ми працюємо: GitHub Pages (хостинг сайту), Supabase (база заявок, чат, файли, вхід у кабінет), Brevo (листи на e-mail), Telegram (бот і повідомлення), Anthropic (ШІ-помічник, який відповідає тобі в чаті заявки й допомагає команді), банк. Їхні сервери можуть бути розташовані за межами України; вони обробляють дані лише для роботи нашого сервісу.</li><li>Державні органи — лише у випадках, передбачених законом.</li></ul><p>Ми не продаємо і не передаємо дані для реклами.</p>
 <h3>4. Скільки зберігаємо</h3><ul><li>Дані заявки і листування — протягом надання послуг і ще 24 місяці, щоб ти міг повернутися з правками.</li><li>Дані про оплати — стільки, скільки вимагає податкове законодавство.</li><li>Після завершення послуг замовлення разом із файлами й листуванням переходить в архів і зберігається 24 місяці, щоб ти міг повернутися з правками чи наступною роботою. Раніше видаляємо лише за твоїм запитом.</li><li>Опублікований відгук знімаємо з сайту за першим твоїм запитом.</li></ul>
 <h3>5. Твої права</h3><p>Відповідно до статті 8 Закону «Про захист персональних даних» ти можеш дізнатися, які дані ми обробляємо, вимагати їх виправлення чи видалення, відкликати згоду та скаржитися Уповноваженому Верховної Ради України з прав людини або до суду. Відповідаємо на запити протягом 30 днів.</p>
 <h3>6. Контакти</h3><p>Сайт працює через захищене з'єднання HTTPS. З питань щодо даних пиши: <span class="f-email"></span>, Telegram <span class="f-tg"></span>.</p>
@@ -1174,7 +1174,8 @@ async function cabPick(id){
       <label class="check" style="margin-top:8px"><input type="checkbox" id="rvP"> <span>Можна показати відгук на сайті з моїм ім'ям</span></label>
       <button class="btn acc sm" type="button" id="rvSend" style="margin-top:10px">Надіслати відгук</button></div>` : ""}
     <div class="chatbox" id="cbox"><p class="small">Завантаження…</p></div>
-    <form class="cform" id="cF"><textarea id="cT" maxlength="4000" placeholder="Напиши менеджеру…" aria-label="Повідомлення"></textarea>
+    <div id="aiNote" style="margin:0 0 10px">${aiNoteHtml(o)}</div>
+    <form class="cform" id="cF"><textarea id="cT" maxlength="4000" placeholder="${(o.ai_mode||"on")==="on"?"Напиши своє питання…":"Напиши менеджеру…"}" aria-label="Повідомлення"></textarea>
       <label class="clip" title="Додати файли">📎<input type="file" id="cFiles" multiple></label><button class="btn acc" type="submit" style="min-height:48px">➤</button></form>
     <p class="small" id="cFl" style="margin-top:6px">Можна надсилати методичку, чернетки, фото зауважень — до 20 МБ кожен файл.</p></div>`;
   await cabLoad();
@@ -1201,18 +1202,29 @@ async function cabPick(id){
     const { data:m, error } = await sbc.from("messages").insert({ order_id:id, sender:"client", via:"site", body:t||null, files }).select().single();
     if(btn) btn.disabled = false;
     if(error){ toast("Не надіслано. Спробуй ще раз."); return; }
-    $("cT").value=""; $("cFiles").value=""; $("cFl").textContent="✅ Надіслано. Менеджер відповість тут (зазвичай протягом 15 хвилин, 9:00–22:00).";
+    $("cT").value=""; $("cFiles").value=""; $("cFl").textContent = (o.ai_mode||"on")==="on" ? "✅ Надіслано. Відповідь з'явиться тут за хвилинку." : "✅ Надіслано. Менеджер відповість тут (зазвичай протягом 15 хвилин, 9:00–22:00).";
     if(!cabMsgs.some(x=>x.id===m.id)) cabMsgs.push(m); cabDraw(); };
 }
+function aiNoteHtml(o){
+  const m = o.ai_mode||"on";
+  if(m==="on") return `<div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between"><span class="small">🤖 Тут відповідає ШІ-помічник Чілсесії — швидко й цілодобово. Якщо потрібна людина — поклич менеджера.</span><button class="btn ghost sm" type="button" id="callMgr">👩‍💼 Покликати менеджера</button></div>`;
+  if(m==="handoff") return `<p class="small">👩‍💼 Менеджер уже в курсі й відповість тут — зазвичай протягом 15 хвилин з 9:00 до 22:00.</p>`;
+  return "";
+}
+document.addEventListener("click", async e=>{ const b=e.target.closest("#callMgr"); if(!b || !cabSel) return; b.disabled = true;
+  const { error } = await sbc.rpc("client_handoff",{ p:cabSel }); if(error){ b.disabled=false; toast("Не вдалося. Спробуй ще раз."); return; }
+  const o = cabOrders.find(x=>x.id===cabSel); if(o) o.ai_mode = "handoff"; if($("aiNote")) $("aiNote").innerHTML = o ? aiNoteHtml(o) : "";
+  const { data } = await sbc.from("messages").select("*").eq("order_id",cabSel).order("created_at").limit(500); cabMsgs = data||cabMsgs; cabDraw(); toast("👩‍💼 Менеджера покликано — він відповість тут"); });
 function cabDraw(){
   const b = $("cbox"); if(!b) return;
-  b.innerHTML = cabMsgs.length ? cabMsgs.map(m=>`<div class="bub ${m.sender==="client"?"me":""}">${m.body?esc(m.body):""}${(m.files||[]).length?`<span class="fl">${m.files.map(f=>`<button type="button" data-file="${esc(f.path)}">📎 ${esc(f.name)}</button>`).join("")}</span>`:""}<span class="mt">${m.sender==="client"?"Ти":"Менеджер Чілсесії"} · ${tShort(m.created_at)}</span></div>`).join("")
-    : `<p class="small">Тут буде ваше листування з менеджером. Напиши, з чим потрібна допомога, або надішли методичку 👇</p>`;
+  b.innerHTML = cabMsgs.length ? cabMsgs.map(m=>`<div class="bub ${m.sender==="client"?"me":""}">${m.body?esc(m.body):""}${(m.files||[]).length?`<span class="fl">${m.files.map(f=>`<button type="button" data-file="${esc(f.path)}">📎 ${esc(f.name)}</button>`).join("")}</span>`:""}<span class="mt">${m.sender==="client"?"Ти":m.sender==="ai"?"🤖 Помічник Чілсесії":"Менеджер Чілсесії"} · ${tShort(m.created_at)}</span></div>`).join("")
+    : `<p class="small">Тут буде ваше листування. Напиши, з чим потрібна допомога, або надішли методичку 👇</p>`;
   b.scrollTop = b.scrollHeight;
 }
 async function cabNew(m){
-  if(m.order_id===cabSel){ if(!cabMsgs.some(x=>x.id===m.id)){ cabMsgs.push(m); cabDraw(); } if(m.sender==="staff") await sbc.rpc("client_read",{ p:m.order_id }); }
-  else if(m.sender==="staff"){ toast("💬 Нове повідомлення від менеджера"); cabLoad(); }
+  if(m.order_id===cabSel){ if(!cabMsgs.some(x=>x.id===m.id)){ cabMsgs.push(m); cabDraw(); } if(m.sender!=="client") await sbc.rpc("client_read",{ p:m.order_id });
+    if(m.sender==="staff"){ const o = cabOrders.find(x=>x.id===cabSel); if(o && o.ai_mode!=="off"){ o.ai_mode="off"; if($("aiNote")) $("aiNote").innerHTML = aiNoteHtml(o); } } }
+  else if(m.sender!=="client"){ toast(m.sender==="ai" ? "💬 Нова відповідь у чаті заявки" : "💬 Нове повідомлення від менеджера"); cabLoad(); }
 }
 
 /* ---------- Чекліст ---------- */

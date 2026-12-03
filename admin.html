@@ -151,6 +151,9 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-botto
 .chat{display:flex;flex-direction:column;gap:8px;max-height:380px;overflow-y:auto;padding:4px 2px 8px;margin-bottom:10px}
 .msg{max-width:85%;padding:9px 13px;border-radius:16px;background:var(--s2);font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.me{align-self:flex-end;background:rgba(var(--acc-rgb),.16)}
+.msg.ai{align-self:flex-end;background:rgba(120,140,255,.16);border:1px dashed rgba(120,140,255,.45)}
+.aibar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;background:var(--s2);margin-bottom:10px;font-size:14px}
+.aibar.ho{background:rgba(255,184,0,.14);border:1px solid rgba(255,184,0,.45)}
 .msg .mt{display:block;font-size:11px;color:var(--mut);margin-top:4px;white-space:normal}
 .msg .fl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .msg .fl button{border:0;background:var(--s3);color:var(--ink);border-radius:10px;padding:6px 10px;font:600 13px Manrope,sans-serif;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -393,6 +396,11 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
           <p class="small" style="margin-top:10px">Коли призначаєш виконавця, його оплата рахується за цими ставками — її можна змінити в картці заявки. Якщо роботу ведеш сама, ця сума твоя.</p>
         </div>
       </div>
+      <div class="panel" data-roles="owner" style="margin-bottom:14px">
+        <h3>🤖 ШІ відповідає клієнтам</h3>
+        <p class="small" style="margin:4px 0 12px">ШІ сам відповідає в чатах заявок (сайт і Telegram) за довідкою, уточнює й записує в заявку тему, обсяг, дату захисту. Якщо не знає відповіді, бачить знижку, скаргу чи оплату — кличе менеджера (🙋), а клієнт може натиснути «Покликати менеджера». Коли менеджер пише в чат, ШІ в цій заявці замовкає.</p>
+        <label style="display:flex;gap:10px;align-items:center;font-weight:700"><input type="checkbox" id="aiChatOn" style="width:22px;height:22px"> Увімкнено для всіх заявок</label>
+      </div>
       <div class="panel" style="margin-bottom:14px">
         <h3>Колір адмінки</h3>
         <p class="small" style="margin:4px 0 12px">Запам'ятовується на цьому пристрої.</p>
@@ -611,6 +619,7 @@ const DB = {
     if(isAdmin()){
       const { data: st } = await sb.from("staff").select("*").order("created_at"); STAFF = st || [me];
       const { data: sp } = await sb.from("settings").select("value").eq("key","split").maybeSingle(); if(sp?.value) SPLIT = { ...SPLIT, ...sp.value };
+      const { data: ac } = await sb.from("settings").select("value").eq("key","ai_chat").maybeSingle(); AI_CHAT = ac?.value?.on !== false;
     } else STAFF = [me];
     return true;
   },
@@ -665,7 +674,8 @@ function dueLabel(o){
 }
 
 /* ---------- Заявки ---------- */
-const waiting = o => !!o.last_client_msg_at && (!o.last_staff_msg_at || o.last_client_msg_at > o.last_staff_msg_at);
+const waiting = o => o.ai_mode==="handoff" || (!!o.last_client_msg_at && (!o.last_staff_msg_at || o.last_client_msg_at > o.last_staff_msg_at));
+let AI_CHAT = true; // загальний вимикач ШІ-відповідей (settings.ai_chat)
 const FILTERS = [["all","Усі",o=>!o.archived],["msg","💬 Чекають відповіді",o=>waiting(o)||o.unread_staff>0],["new","Нові",o=>!o.archived&&o.status===0],["pay","Чекають оплату",o=>!o.archived&&((o.status<=1&&!o.paid1)||(o.status===3&&!o.paid2))],["work","В роботі",o=>!o.archived&&o.status>=1&&o.status<LAST],["noexec","Без виконавця",o=>active(o)&&!o.executor_id],["done","Готові",o=>!o.archived&&o.status===LAST],["arch","Архів",o=>o.archived]];
 let filter = "all", openId = null;
 
@@ -752,6 +762,7 @@ const HELP = [
   ["Команда, рейтинг, доступ", "«Команда» — рейтинг і хто що веде. Додати людину чи дати вхід — Налаштування → Команда (лише власниця). Telegram члена команди прив'язується посиланням із його картки."],
   ["Автоматичні нагадування", "Щодня о 9:00 бот сам: нагадує виконавцю про здачу за 3 дні, за 1 день і в день дедлайну; пише власниці й менеджеру «Ранкове зведення» — прострочені роботи й хто ще не сплатив 2-гу частину; через 2 дні після того, як заявка пройшла етап «Погодження з керівником» (клієнт надіслав погоджений зміст/вступ з методами), нагадує клієнту про другу частину оплати — один раз, у бот або на пошту."],
   ["Відгуки", "Коли заявка переходить на етап «Готово до захисту», клієнт отримує прохання оцінити 1–5 (у бот або листом із посиланням у кабінет), може написати відгук і дозволити показ на сайті. Меню «Відгуки»: середня оцінка, усі відгуки, галочка «Показувати на сайті» (лише для тих, хто дозволив). Показані відгуки з'являються на головній сторінці сайту."],
+  ["ШІ відповідає клієнтам у чаті", "У чатах заявок (кабінет на сайті й Telegram) клієнту спершу відповідає 🤖 ШІ-помічник: пояснює етапи, оплату, терміни й формат роботи за цією довідкою, уточнює та сам записує в заявку тему, обсяг, дату захисту, базу дослідження й вимоги (нотатки з позначкою 🤖 — у полі нотаток). Ціни називає лише «від» і каже, що остаточну суму підтвердить менеджер. Якщо питання поза довідкою, про знижку, повернення, скаргу чи нестандартне — ШІ кличе менеджера: тобі в Telegram приходить «🙋 Потрібна допомога менеджера», а в адмінці чат позначено 🙋 і він у фільтрі «Чекають відповіді». Клієнт теж може натиснути «Покликати менеджера». Щойно менеджер пише в чат — ШІ в цій заявці замовкає; повернути його можна кнопкою над чатом. Загальний вимикач — Налаштування → «ШІ відповідає клієнтам»."],
   ["Мої платежі й нагадування про оплату", "Фінанси → «Мої платежі»: домен, DNS nic.ua, ЄСВ, єдиний податок — з датою, сумою й посиланням, де оплатити. За 14, 7, 3, 1 день і в день оплати бот пише власнику в Telegram, а вгорі «Заявок» з'являється жовта плашка. Після оплати натисни «✓ Оплачено» — дата перенесеться на наступний період. Там само видно, скільки місця зайнято в Supabase (файли з 1 ГБ, база з 500 МБ); з 80% — попередження, час на тариф Pro (~25 $/міс). Бачить лише власник."],
   ["Звідки приходять клієнти", "На сайті й у боті клієнт обирає, звідки дізнався (Instagram, TikTok, Telegram, Google, друг, одногрупники/викладач, інше). У ручній заявці — поле «Звідки». Фінанси → «Звідки приходять клієнти»: скільки заявок, скільки оплатили й сума з кожного джерела — так видно, куди вкладати 15% на маркетинг."],
   ["Хто що бачить", "Власниця — все. Менеджер — заявки, клієнтів, ціни для клієнтів, чати; не бачить фінансів, ставок і оплати авторам. Виконавець — лише затверджені роботи (вільні й свої), без контактів клієнта й цін для клієнта."]
@@ -916,9 +927,22 @@ function whereReply(o){
   const w = []; if(o.tg_chat_id) w.push("у Telegram-бот"); if(o.client_user_id) w.push("у кабінет на сайті");
   return w.length ? "Відповідь прийде клієнту "+w.join(" і ")+"." : (o.client_email ? `Клієнт побачить відповідь, коли увійде в кабінет на сайті з поштою ${esc(o.client_email)}.` : "Клієнт ще не підключив ні бота, ні кабінет — напиши йому за контактом вище й попроси підключитися.");
 }
+function aiBarHtml(o){
+  const m = o.ai_mode||"on";
+  if(m==="handoff") return `<div class="aibar ho"><span>🙋 <b>Потрібна допомога менеджера.</b> ${esc(o.ai_handoff_reason||"")}<br><span class="small">ШІ мовчить, поки ти не відповіси.</span></span><button class="btn ghost sm" type="button" data-ai="on">Повернути ШІ</button></div>`;
+  if(m==="on") return `<div class="aibar"><span>🤖 <b>ШІ відповідає клієнту сам</b>${AI_CHAT?"":" — <span class=\"due-hot\">але зараз вимкнено в Налаштуваннях</span>"}<br><span class="small">Щойно ти напишеш клієнту, ШІ в цій заявці вимкнеться.</span></span><button class="btn ghost sm" type="button" data-ai="off">Вимкнути ШІ</button></div>`;
+  return `<div class="aibar"><span>👩‍💼 <b>Чат веде менеджер</b><br><span class="small">ШІ в цій заявці вимкнено.</span></span><button class="btn ghost sm" type="button" data-ai="on">Увімкнути ШІ</button></div>`;
+}
+async function setAiMode(o, m){
+  const patch = { ai_mode:m }; if(m!=="handoff") patch.ai_handoff_reason = null;
+  if(LIVE){ const { error } = await sb.from("orders").update(patch).eq("id",o.id); if(error){ toast("Не збережено: "+error.message); return; } } else ls.set("orders",orders);
+  Object.assign(o, patch); if($("aiBar")) $("aiBar").innerHTML = aiBarHtml(o); toast(m==="on"?"ШІ знову відповідає в цій заявці":"ШІ вимкнено — чат ведеш ти"); renderKpis(); renderList(); renderChats();
+}
+document.addEventListener("click",e=>{ const b=e.target.closest("#aiBar [data-ai]"); if(!b) return; const o=orders.find(x=>x.id===openId); if(o) setAiMode(o, b.dataset.ai); });
 function chatSecHtml(o){
   const pref = o.contact_pref==="site" ? "💬 чат на сайті" : o.contact_pref==="telegram" ? "✈️ Telegram" : "";
   return `<div class="sec"><h3>Чат з клієнтом ${pref?`<span class="small" style="font-weight:600">зручніше: ${pref}${o.client_email?" · "+esc(o.client_email):""}</span>`:""}</h3>
+    <div id="aiBar">${aiBarHtml(o)}</div>
     <div class="chat" id="chatBox"><p class="small">Завантаження…</p></div>
     <form class="chatf" id="chatF"><textarea id="chatT" maxlength="4000" placeholder="Написати клієнту…" aria-label="Повідомлення"></textarea>
       <div class="acts"><span class="tplbox"><button class="attach" type="button" id="tplBtn" title="Готові відповіді" style="border:0;color:var(--ink)">📋</button><div class="tplpop" id="tplPop" hidden></div></span><label class="attach" title="Додати файли">📎<input type="file" id="chatFiles" multiple></label><button class="btn acc sm" type="submit" style="min-height:44px">Надіслати</button></div></form>
@@ -926,9 +950,9 @@ function chatSecHtml(o){
     <p class="small" style="margin-top:6px">${whereReply(o)}</p></div>`;
 }
 function msgHtml(m){
-  const who = m.sender==="staff" ? (staffName(m.staff_id)||"Команда") : (m.via==="telegram"?"Клієнт · Telegram":"Клієнт · сайт");
+  const who = m.sender==="ai" ? "🤖 ШІ-помічник" : m.sender==="staff" ? (staffName(m.staff_id)||"Команда") : (m.via==="telegram"?"Клієнт · Telegram":"Клієнт · сайт");
   const fl = (m.files||[]).length ? `<span class="fl">${m.files.map(f=>`<button type="button" data-file="${esc(f.path)}">📎 ${esc(f.name)}</button>`).join("")}</span>` : "";
-  return `<div class="msg ${m.sender==="staff"?"me":""}">${m.body?esc(m.body):""}${fl}<span class="mt">${esc(who)} · ${tShort(m.created_at)}</span></div>`;
+  return `<div class="msg ${m.sender==="staff"?"me":m.sender==="ai"?"ai":""}">${m.body?esc(m.body):""}${fl}<span class="mt">${esc(who)} · ${tShort(m.created_at)}</span></div>`;
 }
 function drawChat(){ const b=$("chatBox"); if(!b) return; b.innerHTML = MSGS.length ? MSGS.map(msgHtml).join("") : `<p class="small">Повідомлень ще немає.</p>`; b.scrollTop = b.scrollHeight; }
 async function initChat(o){
@@ -944,7 +968,7 @@ async function initChat(o){
     const btn=e.submitter; if(btn) btn.disabled=true;
     const m = await MSG.send(o, t, fs); if(btn) btn.disabled=false;
     if(!m) return; $("chatT").value=""; $("chatFiles").value=""; $("chatFl").textContent="";
-    if(!MSGS.some(x=>x.id===m.id)) MSGS.push(m); o.last_staff_msg_at = m.created_at; drawChat(); renderKpis(); renderChats(); if(!LIVE) ls.set("orders",orders); };
+    if(!MSGS.some(x=>x.id===m.id)) MSGS.push(m); o.last_staff_msg_at = m.created_at; if((o.ai_mode||"on")!=="off"){ o.ai_mode="off"; o.ai_handoff_reason=null; if($("aiBar")) $("aiBar").innerHTML = aiBarHtml(o); } drawChat(); renderKpis(); renderChats(); if(!LIVE) ls.set("orders",orders); };
 }
 function onNewMsg(m){
   const o = orders.find(x=>x.id===m.order_id); if(!o) return;
@@ -952,13 +976,14 @@ function onNewMsg(m){
   else o.last_staff_msg_at = m.created_at;
   if(openId===o.id && !MSGS.some(x=>x.id===m.id)){ MSGS.push(m); drawChat(); if(m.sender==="client"){ o.unread_staff=1; MSG.read(o); } }
   renderKpis(); renderList(); renderChats();
+  if(LIVE) setTimeout(async ()=>{ const { data } = await sb.from("orders").select("ai_mode,ai_handoff_reason").eq("id",o.id).maybeSingle(); if(data && data.ai_mode!==o.ai_mode){ Object.assign(o,data); if(data.ai_mode==="handoff") toast(`🙋 №${o.no}: потрібна допомога менеджера`); if(openId===o.id && $("aiBar")) $("aiBar").innerHTML = aiBarHtml(o); renderKpis(); renderList(); renderChats(); } }, 2500);
 }
 function renderChats(){
   const el = $("chatList"); if(!el) return;
   const last = o => [o.last_client_msg_at,o.last_staff_msg_at].filter(Boolean).sort().pop()||"";
   const rows = orders.filter(o=>o.last_client_msg_at||o.last_staff_msg_at).sort((a,b)=>(waiting(b)-waiting(a))||(last(b)>last(a)?1:-1));
   el.innerHTML = rows.length ? rows.map(o=>`<button class="crow" type="button" data-oid="${esc(o.id)}"><span class="av">${esc(initials(o.name))}</span>
-    <span><b>${esc(o.name)} · №${esc(o.no)}</b>${o.unread_staff>0?`<span class="msgc">💬 ${o.unread_staff}</span>`:waiting(o)?`<span class="msgc w">чекає відповіді</span>`:""}<span class="p">${o.tg_chat_id?"✈️ Telegram":""}${o.tg_chat_id&&o.client_user_id?" · ":""}${o.client_user_id?"💬 кабінет":""}${o.subject?" · "+esc(o.subject):""}</span></span>
+    <span><b>${o.ai_mode==="handoff"?"🙋 ":(o.ai_mode||"on")==="on"&&AI_CHAT?"🤖 ":""}${esc(o.name)} · №${esc(o.no)}</b>${o.unread_staff>0?`<span class="msgc">💬 ${o.unread_staff}</span>`:waiting(o)?`<span class="msgc w">чекає відповіді</span>`:""}<span class="p">${o.tg_chat_id?"✈️ Telegram":""}${o.tg_chat_id&&o.client_user_id?" · ":""}${o.client_user_id?"💬 кабінет":""}${o.subject?" · "+esc(o.subject):""}</span></span>
     <span class="small">${tShort(last(o))}</span></button>`).join("") : `<div class="empty">Повідомлень від клієнтів поки немає. Щойно клієнт напише в кабінеті на сайті або боту, чат з'явиться тут.</div>`;
 }
 document.addEventListener("click",e=>{ const r=e.target.closest(".crow[data-oid]"); if(r) openOrder(r.dataset.oid); });
@@ -1146,6 +1171,7 @@ function renderTeam(){
       <button class="btn ghost sm" type="button" data-tm="act" data-id="${esc(x.id)}">${x.active===false?"Увімкнути":"Вимкнути"}</button>
       <button class="btn ghost sm" type="button" data-tm="del" data-id="${esc(x.id)}" style="color:var(--acc-t)">Видалити</button></div>`}</div>`).join("");
   $("spM").value = SPLIT.marketing;
+  if($("aiChatOn")) $("aiChatOn").checked = AI_CHAT;
   $("rates").innerHTML = SVC.map((x,i)=>`<div style="align-items:center"><span>${esc(x[0])} <span class="mut">· ціна ${fmt(x[1])}${UNIT_SHORT[x[2]]}</span></span><span style="display:flex;align-items:center;gap:6px;flex:none;white-space:nowrap"><input type="number" min="0" step="1" data-rate="${i}" value="${rateOf(x[0])}" style="width:84px;flex:none;min-height:38px;text-align:right;padding:8px 10px"> ₴${UNIT_SHORT[x[2]]} <span class="mut" data-pct="${i}" style="min-width:52px;text-align:right">${pctTxt(rateOf(x[0]),x[1])}</span></span></div>`).join("");
   ratesHint();
 }
@@ -1155,6 +1181,9 @@ function ratesHint(){ document.querySelectorAll("[data-pct]").forEach(el=>{ cons
   const m=+$("spM").value||0, g=n=>+(document.querySelector(`[data-rate="${n}"]`)?.value||0);
   $("ratesHint").innerHTML = [[0,"Курсова"],[1,"Диплом"],[2,"Магістерська"]].map(([n,t])=>{ const p=SVC[n][1], e=g(n), mk=p*m/100, tx=p*0.06; return `${t} ${fmt(p)}: виконавцю ${fmt(e)}, маркетинг ${fmt(mk)}, податки ~${fmt(tx)} → <b>тобі ~${fmt(p-e-mk-tx)}</b> (сама — ~${fmt(p-mk-tx)})`; }).join("<br>"); }
 document.addEventListener("input",e=>{ if(e.target.matches("[data-rate],#spM")) ratesHint(); });
+$("aiChatOn").onchange = async e=>{ const on = e.target.checked;
+  if(LIVE){ const { error } = await sb.from("settings").upsert({ key:"ai_chat", value:{ on } }); if(error){ toast("Не збережено: "+error.message); e.target.checked = !on; return; } }
+  AI_CHAT = on; toast(on ? "🤖 ШІ знову відповідає клієнтам" : "ШІ-відповіді вимкнено — усі чати ведуть менеджери"); renderChats(); };
 $("spSave").onclick = async ()=>{ const rates={}; document.querySelectorAll("[data-rate]").forEach(el=>{ rates[SVC[+el.dataset.rate][0]] = Math.max(0,+el.value||0); });
   const v={ ...SPLIT, marketing:Math.min(60,Math.max(0,+$("spM").value||0)), rates }; delete v.executor;
   if(await DB.saveSplit(v)){ toast("Збережено"); refreshAll(); } };

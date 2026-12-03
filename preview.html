@@ -544,7 +544,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
             <div class="rs" id="rs">
               <label class="opt"><input type="radio" name="rs" value="none" checked><span>Дослідження немає<small>Лише теоретична частина або аналіз джерел</small></span></label>
               <label class="opt"><input type="radio" name="rs" value="self"><span>Є, проводжу сам(а)<small>Допомога з інструментами не потрібна</small></span></label>
-              <label class="opt"><input type="radio" name="rs" value="help"><span>Є, проводжу сам(а) — потрібна допомога з інструментами<small>Підберемо методики, допоможемо з анкетою й обробкою результатів у Statistica 8, jamovi чи JASP</small></span></label>
+              <label class="opt"><input type="radio" name="rs" value="help"><span>Є — потрібна допомога з дослідженням<small>Підберемо методики, допоможемо з анкетою й обробкою результатів у Statistica 8, jamovi чи JASP — або зробимо все повністю під ключ</small></span></label>
             </div>
           </fieldset>
           <div class="full fields" id="rsBox" hidden style="background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:16px">
@@ -557,10 +557,12 @@ html[data-mode=light] .ph{color:#b25e00!important}
                 <label><input type="checkbox" value="Підбір методик і тестів"> Підбір методик і тестів</label>
                 <label><input type="checkbox" value="Складання анкети"> Складання анкети</label>
                 <label><input type="checkbox" value="Онлайн-опитування (Google Forms)"> Онлайн-опитування (Google Forms)</label>
+                <label><input type="checkbox" value="Повністю під ключ" data-turnkey> 🔑 Повністю під ключ</label>
                 <label><input type="checkbox" value="Статистична обробка (Statistica 8, jamovi, JASP)"> Статистична обробка (Statistica 8, jamovi, JASP)</label>
                 <label><input type="checkbox" value="Таблиці й діаграми"> Таблиці й діаграми</label>
               </div>
               <p class="small" style="margin-top:8px">Допоможемо з методикою, обробкою й поясненням результатів. Не знаєш, що обрати, — познач «На вибір редактора».</p>
+              <p class="small" id="turnkeyHint" hidden style="margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--s2)">🔑 <b>Повністю під ключ</b>: підберемо методики, складемо анкету й Google Form, оброблимо дані, зробимо таблиці й діаграми та опишемо результати за вимогами твого керівника. Кожен крок погоджуємо з тобою, авторські права на роботу — твої. Обов'язково вкажи базу й дати дослідження вище; розіслати анкету респондентам зможеш лише ти — посилання дамо готове.</p>
             </div>
           </div>
           <div><label for="name">Ім'я *</label><input id="name" required autocomplete="given-name"></div>
@@ -931,8 +933,8 @@ function renderCart(){
     return `<div class="line"><div class="nm">${esc(s.t)}<small>${s.p?fmt(s.p)+UNIT[s.u]:"безкоштовно"}${s.u==="page"?" · сторінок"+(s.min?` (мін. ${s.min})`:""):s.u==="hr"?" · годин":s.u==="pc"?" · кількість":""}</small></div>${qty}<span class="lp"${incl?' style="color:var(--ok);font-size:13px"':""}>${incl?"входить":fmt(line)}</span><button class="rm" type="button" data-rm="${id}" aria-label="Прибрати">✕</button></div>`;
   }).join("") : `<div class="empty">Тут поки порожньо. <a href="#services">Обери послуги</a>, щоб оформити замовлення.</div>`;
   if(rt && !cart.calc){ const line = byId.calc.p*rt; sum += line;
-    $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">Допомога з дослідженням<small>${fmt(byId.calc.p)}/год · по 1 год на кожен пункт</small></div><span class="small">${rt} год</span><span class="lp">${fmt(line)}</span></div>`); }
-  if(pkg && toolsHrs()) $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">Допомога з дослідженням<small>Методики, анкета, обробка — у межах супроводу</small></div><span class="lp" style="color:var(--ok);font-size:13px">входить</span></div>`);
+    $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">${document.querySelector("#tools [data-turnkey]:checked")?"Дослідження повністю під ключ":"Допомога з дослідженням"}<small>${fmt(byId.calc.p)}/год · ${document.querySelector("#tools [data-turnkey]:checked")?TURNKEY_HRS+" год: усі етапи":"по 1 год на кожен пункт"}</small></div><span class="small">${rt} год</span><span class="lp">${fmt(line)}</span></div>`); }
+  if(pkg && toolsHrs()) $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">${document.querySelector("#tools [data-turnkey]:checked")?"Дослідження повністю під ключ":"Допомога з дослідженням"}<small>Методики, анкета, обробка — у межах супроводу</small></div><span class="lp" style="color:var(--ok);font-size:13px">входить</span></div>`);
   if(pkg) $("cart").insertAdjacentHTML("beforeend",`<p class="small" style="margin:8px 2px 0">Редагування, статистика й перевірка на унікальність входять у супровід. Ціна розрахована на обсяг${+$("pages").value?" "+$("pages").value+" стор.":" за методичкою"}; якщо згодом він зросте на 10 і більше сторінок — доплата погоджується окремо. Рукописні правки керівника — 25 ₴/стор.</p>`);
   if(PKG.some(id=>cart[id]&&id!=="man")) $("cart").insertAdjacentHTML("beforeend",`<div class="line"><div class="nm">Доповідь і презентація до захисту<small>У подарунок до супроводу</small></div><span class="lp" style="color:var(--ok)">0 ₴</span></div>`);
   sum = Math.round(sum*am);
@@ -970,8 +972,13 @@ $("file").addEventListener("change",e=>{ const n=e.target.files.length; $("fileT
 
 /* ---------- Дослідження ---------- */
 const rsVal = () => document.querySelector('#rs input:checked').value;
-function toolsHrs(){ const r=document.querySelector('#rs input:checked'); return r&&r.value==="help" ? document.querySelectorAll("#tools input:checked").length : 0; }
-$("tools").addEventListener("change",renderCart);
+// «Повністю під ключ» = усі інструменти (5 год практичної частини)
+const TURNKEY_HRS = 5;
+function toolsHrs(){ const r=document.querySelector('#rs input:checked'); if(!(r&&r.value==="help")) return 0; if(document.querySelector("#tools [data-turnkey]:checked")) return TURNKEY_HRS; return document.querySelectorAll("#tools input:checked").length; }
+$("tools").addEventListener("change", e=>{ const tk = $("tools").querySelector("[data-turnkey]");
+  if(e.target===tk) $("tools").querySelectorAll("input:not([data-turnkey])").forEach(c=>{ if(c.value!=="На вибір редактора") c.checked = tk.checked; else if(tk.checked) c.checked = false; });
+  else if(!e.target.checked && tk.checked) tk.checked = false;
+  $("turnkeyHint").hidden = !tk.checked; renderCart(); });
 $("pages").addEventListener("input",()=>{ const n=Math.min(500,parseInt($("pages").value,10)||0); if(!n) return renderCart();
   Object.keys(cart).forEach(id=>{ if(byId[id].u==="page") cart[id]=qOf(byId[id],n); }); saveCart(); });
 function syncRs(){
@@ -1045,7 +1052,7 @@ $("f").addEventListener("submit", async e=>{
     research: {none:"немає",self:"проводить сам, без допомоги",help:"проводить сам, потрібна допомога з інструментами"}[rsVal()],
     researchBase: rsVal()!=="none"?$("rsBase").value.trim():"", researchDates: rsVal()!=="none"?$("rsFrom").value+" — "+$("rsTo").value:"",
     uniq: $("uniq").value, ready: $("ready").value, program: $("prog").value,
-    researchHelp: rsVal()==="help"?[...document.querySelectorAll("#tools input:checked")].map(x=>x.value).join("; "):"" };
+    researchHelp: rsVal()==="help"?(document.querySelector("#tools [data-turnkey]:checked") ? "Повністю під ключ (методики, анкета, Google Forms, статистична обробка, таблиці й діаграми)" : [...document.querySelectorAll("#tools input:checked")].map(x=>x.value).join("; ")):"" };
   $("send").disabled = true; $("send").textContent = "Надсилаємо…";
   const code = newCode();
   const rv = rsVal(), row = { level:data.level, subject:data.subject, topic:data.topic, defense:data.defense||null, name:data.name, contact:data.contact,

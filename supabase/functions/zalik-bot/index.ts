@@ -52,10 +52,11 @@ const STAGES = [
 ];
 const REDO = 6;
 const UNIQ = ["від 50%", "від 60%", "від 70%", "від 80%", "від 90%"];
-const TOOLS = ["Підбір методик і тестів", "Складання анкети", "Онлайн-опитування (Google Forms)", "Статистична обробка (Statistica 8, jamovi, JASP)", "Таблиці й діаграми"];
+const TOOLS = ["Підбір методик і тестів", "Складання анкети", "Онлайн-опитування (Google Forms)", "🔑 Повністю під ключ", "Статистична обробка (Statistica 8, jamovi, JASP)", "Таблиці й діаграми"];
+const TURNKEY = 3, TURNKEY_HRS = 5, STATS = 4; // «під ключ» = усі інструменти, 5 год практичної частини
 const PAGES = [10, 20, 30, 40, 60, 80];
 const PROGS = ["Statistica", "jamovi", "JASP", "SPSS", "Excel", "На вибір виконавця"];
-const RESEARCH: Record<string, string> = { none: "немає", self: "проводить сам, без допомоги", help: "проводить сам, потрібна допомога з інструментами", unknown: "не знає — уточнити з консультантом" };
+const RESEARCH: Record<string, string> = { none: "немає", self: "проводить сам, без допомоги", help: "потрібна допомога з дослідженням", unknown: "не знає — уточнити з консультантом" };
 
 // ---------- Утиліти ----------
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!));
@@ -578,7 +579,7 @@ export function calc(d: Record<string, any>) {
   // Допомога з інструментами дослідження → години практичної частини (по 1 год на кожен пункт)
   // Пакет супроводу (курсова/диплом): усе разом за ціною пакета, решта послуг і дослідження входять
   const pkg = PKG.some((id) => items[id]);
-  const tools = d.research === "help" && !pkg ? (d.rhelp || []).length : 0;
+  const tools = d.research === "help" && !pkg ? ((d.rhelp || []).includes(TURNKEY) ? TURNKEY_HRS : (d.rhelp || []).length) : 0;
   if (tools) q0.calc = Math.max(q0.calc || 0, tools);
   let sum = 0;
   const lines = Object.keys(q0).map((id) => {
@@ -628,14 +629,14 @@ async function ask(chat: number, st: State, from: any) {
     case "research": return send(chat, "Крок 7. Чи є в роботі дослідження (опитування, експеримент, аналіз на базі організації)?", [
       [{ text: "Немає", callback_data: "rs:none" }],
       [{ text: "Є, проводжу сам(а)", callback_data: "rs:self" }],
-      [{ text: "Є, потрібна допомога з інструментами", callback_data: "rs:help" }],
+      [{ text: "Є, потрібна допомога (або 🔑 під ключ)", callback_data: "rs:help" }],
       [{ text: "Не знаю", callback_data: "rs:unknown" }],
     ]);
     case "rbase": return send(chat, "База дослідження? <i>Напр.: ТОВ «Смаколик», м. Київ; 9-Б клас ліцею №5</i>");
     case "rfrom": return send(chat, "Дата початку дослідження (<b>ДД.ММ.РРРР</b>)?");
     case "rto": return send(chat, "Дата завершення дослідження (<b>ДД.ММ.РРРР</b>)?");
     case "rhelp": {
-      const r = await send(chat, "З чим допомогти? Обери, потім «Готово».\n<i>Пояснимо й покажемо на твоїх даних — збір даних і висновки залишаються за тобою.</i>", toolsKb(d));
+      const r = await send(chat, "З чим допомогти? Обери, потім «Готово».\n<i>🔑 «Повністю під ключ» — підберемо методики, складемо анкету й Google Form, оброблимо дані й опишемо результати за вимогами керівника; кожен крок погоджуємо з тобою, авторські права — твої. Розіслати анкету респондентам зможеш лише ти.</i>", toolsKb(d));
       st.msg = r?.result?.message_id; return;
     }
     case "prog": return send(chat, "У якій програмі потрібні розрахунки?", [
@@ -678,7 +679,7 @@ async function ask(chat: number, st: State, from: any) {
 const NEXT: Record<string, (d: Record<string, any>) => string> = {
   level: () => "services", services: () => "subject", subject: (d) => d.level === "Школяр" ? "topic" : "area", area: () => "topic", topic: () => "pages", pages: () => "defense", defense: () => "research",
   research: (d) => d.research === "none" || d.research === "unknown" ? "uniq" : "rbase", rbase: () => "rfrom", rfrom: () => "rto",
-  rto: (d) => d.research === "help" ? "rhelp" : "uniq", rhelp: (d) => (d.rhelp || []).includes(3) ? "prog" : "uniq", prog: () => "uniq", uniq: () => "name", name: () => "contact",
+  rto: (d) => d.research === "help" ? "rhelp" : "uniq", rhelp: (d) => (d.rhelp || []).includes(STATS) ? "prog" : "uniq", prog: () => "uniq", uniq: () => "name", name: () => "contact",
   contact: () => "heard", heard: () => "consent", consent: () => "confirm",
 };
 async function advance(chat: number, st: State, from: any) {
@@ -694,7 +695,7 @@ async function submit(chat: number, st: State) {
     level: d.level, subject: d.subject, topic: d.topic || null, defense: d.defense, name: d.name, contact: d.contact,
     message: null, promo: null, items: c.lines.map(({ t, q, u, p }) => ({ t, q, u, p })), total: c.total,
     research: RESEARCH[d.research], research_base: d.rbase || null, research_from: d.rfrom || null, research_to: d.rto || null,
-    research_help: d.research === "help" ? (d.rhelp || []).map((i: number) => TOOLS[i]).join("; ") || null : null,
+    research_help: d.research === "help" ? ((d.rhelp || []).includes(TURNKEY) ? "Повністю під ключ (методики, анкета, Google Forms, статистична обробка, таблиці й діаграми)" : (d.rhelp || []).map((i: number) => TOOLS[i]).join("; ") || null) : null,
     uniq: d.uniq || null, uniq_system: "Plag", source: "telegram", tg_chat_id: chat, contact_pref: "telegram",
     pages: +d.pages || null, program: d.program || null, channel: d.heard || null, area: d.level === "Школяр" ? null : (d.area || null),
   };
@@ -896,7 +897,9 @@ async function onCallback(q: any) {
   if (k === "rh" && st.step === "rhelp") {
     d.rhelp = d.rhelp || [];
     if (v === "done") { await edit(chat, msgId, "Допомога з: <b>" + (d.rhelp.map((i: number) => esc(TOOLS[i])).join(", ") || "уточнимо") + "</b>"); return advance(chat, st, from); }
-    const i = +v; d.rhelp = d.rhelp.includes(i) ? d.rhelp.filter((x: number) => x !== i) : [...d.rhelp, i];
+    const i = +v;
+    if (i === TURNKEY) d.rhelp = d.rhelp.includes(TURNKEY) ? [] : TOOLS.map((_, n) => n); // під ключ = усе
+    else d.rhelp = d.rhelp.includes(i) ? d.rhelp.filter((x: number) => x !== i && x !== TURNKEY) : [...d.rhelp, i];
     await setState(chat, st);
     return tg("editMessageReplyMarkup", { chat_id: chat, message_id: msgId, reply_markup: { inline_keyboard: toolsKb(d) } });
   }

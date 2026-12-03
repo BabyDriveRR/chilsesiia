@@ -135,6 +135,9 @@ async function ordersOfChat(chat: number) {
 }
 // ---------- Чат заявки (повідомлення клієнта і команди, файли в сховищі chat) ----------
 const safeName = (n: string) => String(n || "file").replace(/[^\p{L}\p{N}._-]+/gu, "_").slice(-80) || "file";
+// назва для сховища: лише латиниця, цифри, . _ - (кирилицю транслітеруємо)
+const TRL: Record<string, string> = {а:"a",б:"b",в:"v",г:"h",ґ:"g",д:"d",е:"e",є:"ie",ж:"zh",з:"z",и:"y",і:"i",ї:"i",й:"i",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"sh",щ:"shch",ь:"",ю:"iu",я:"ia",ё:"e",ы:"y",э:"e",ъ:""};
+const keyName = (n: string) => String(safeName(n)).replace(/./g, (c) => { const l = c.toLowerCase(), t = TRL[l]; return t === undefined ? c : (c !== l && t ? t[0].toUpperCase() + t.slice(1) : t); }).replace(/[^A-Za-z0-9._-]+/g, "_").replace(/_+/g, "_").slice(-80) || "file";
 async function storeTgFile(orderId: string, fileId: string, name: string) {
   const c = cfg();
   const f = await tg("getFile", { file_id: fileId });
@@ -143,7 +146,7 @@ async function storeTgFile(orderId: string, fileId: string, name: string) {
   if (!bin.ok) return null;
   const buf = new Uint8Array(await bin.arrayBuffer());
   const nm = safeName(name || fp.split("/").pop() || "file");
-  const path = `${orderId}/${crypto.randomUUID().slice(0, 8)}-${nm}`;
+  const path = `${orderId}/${crypto.randomUUID().slice(0, 8)}-${keyName(nm)}`;
   const up = await fetch(`${c.sbUrl}/storage/v1/object/chat/${encodeURI(path)}`, {
     method: "POST", headers: { apikey: c.sbKey, Authorization: `Bearer ${c.sbKey}`, "Content-Type": bin.headers.get("content-type") || "application/octet-stream" }, body: buf,
   });

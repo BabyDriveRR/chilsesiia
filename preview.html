@@ -1113,6 +1113,9 @@ if(SB_ON) fetch(SUPABASE.url.replace(/\/$/,"")+"/rest/v1/rpc/public_reviews",{me
 /* ---------- Кабінет: вхід за кодом на пошту, заявки, чат із файлами ---------- */
 let sbc = null, cabOrders = [], cabSel = null, cabMsgs = [], cabCh = null;
 const safeName = n => String(n||"file").replace(/[^\p{L}\p{N}._-]+/gu,"_").slice(-80) || "file";
+const TRL = {а:"a",б:"b",в:"v",г:"h",ґ:"g",д:"d",е:"e",є:"ie",ж:"zh",з:"z",и:"y",і:"i",ї:"i",й:"i",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"sh",щ:"shch",ь:"",ю:"iu",я:"ia",ё:"e",ы:"y",э:"e",ъ:""};
+// назва для сховища: лише латиниця, цифри, . _ - (кирилицю транслітеруємо)
+const keyName = n => String(safeName(n)).replace(/./g, c => { const l=c.toLowerCase(), t=TRL[l]; return t===undefined ? c : (c!==l && t ? t[0].toUpperCase()+t.slice(1) : t); }).replace(/[^A-Za-z0-9._-]+/g,"_").replace(/_+/g,"_").slice(-80) || "file";
 const tShort = d => { const x=new Date(d), t=new Date(); return x.toDateString()===t.toDateString() ? x.toLocaleTimeString("uk-UA",{hour:"2-digit",minute:"2-digit"}) : x.toLocaleString("uk-UA",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}); };
 async function sbClient(){
   if(sbc || !SB_ON) return sbc;
@@ -1199,7 +1202,7 @@ async function cabPick(id){
     const btn = e.submitter; if(btn) btn.disabled = true;
     const files = [];
     for(const f of fs){ if(f.size>20*1024*1024){ toast(f.name+": більше 20 МБ"); continue; }
-      const path = `${id}/${Math.random().toString(36).slice(2,10)}-${safeName(f.name)}`;
+      const path = `${id}/${Math.random().toString(36).slice(2,10)}-${keyName(f.name)}`;
       const { error } = await sbc.storage.from("chat").upload(path, f, { contentType: f.type||"application/octet-stream" });
       if(error){ toast("Не вдалося завантажити "+f.name); continue; } files.push({ path, name: safeName(f.name), size: f.size }); }
     if(!t && !files.length){ if(btn) btn.disabled=false; return; }

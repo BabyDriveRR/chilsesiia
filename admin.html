@@ -407,6 +407,11 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
         </div>
       </div>
       <div class="panel" data-roles="owner" style="margin-bottom:14px">
+        <h3>🎁 Акція старту і промокоди</h3>
+        <p class="small" style="margin:4px 0 12px">База сама дає акцію новим заявкам (сайт, Telegram і ті, що вносиш ти): курсова й дешевші послуги до 3 000 ₴, один раз на клієнта. Спершу 3 місця за 1 ₴, потім 5 — з −50%. Місце бронюється на 2 доби; оплатив — місце його, ні — звільняється, і бот повертає звичайну ціну. Промокод друга (−10%) клієнт бачить у своєму Кабінеті; хто запросив, отримує −10% на наступне замовлення, коли друг оплатить. Знижку можна зняти в картці заявки → «Оплата».</p>
+        <div id="promoSt" class="small">—</div>
+      </div>
+      <div class="panel" data-roles="owner" style="margin-bottom:14px">
         <h3>💰 Оплати підтверджуються самі (monobank)</h3>
         <p class="small" style="margin:4px 0 12px">Кожен вхідний платіж на рахунок ФОП бот звіряє з номером замовлення в призначенні й сам позначає передоплату чи другу частину. Тобі в Telegram приходить «💰 Оплата … надійшла», клієнту — підтвердження. Платежі без номера — сповіщення, щоб позначити вручну. Ключ monobank дає лише перегляд виписки.</p>
         <div id="monoSt"></div>
@@ -592,7 +597,8 @@ const pctOf = t => { const sv = svcOf(t); return sv && sv[1] ? rateOf(t)/sv[1] :
 const execPayDefault = o => { const it = itemsArr(o);
   const lines = it.map(i=>({ t:i.t, a:(+i.p||0)*(i.u==="fix"||!i.u?1:(+i.q||1)) }));
   const sum = lines.reduce((s,l)=>s+l.a,0); if(!sum) return 0;
-  const f = +o.total>0 ? +o.total/sum : 1;
+  const tt = o.discount && +o.base_total>0 ? +o.base_total : +o.total;  // знижку (акція, промокод) оплачує власниця, не автор
+  const f = tt>0 ? tt/sum : 1;
   return Math.round(lines.reduce((s,l)=>s+pctOf(l.t)*l.a*f,0)/10)*10; };
 
 function seed(){
@@ -695,9 +701,17 @@ const urgK = (defense, from) => { if(!defense) return 1; const d = Math.round((n
 function priceOf(o, k){ const am = o.level==="Школяр" ? 1 : (AREAS.find(a=>a[0]===o.area)?.[2]||1);
   return Math.round(itemsArr(o).reduce((s,i)=>s+(+i.p||0)*(i.u==="fix"?1:(+i.q||1))*(i.u==="hr"?1:k),0)*am/10)*10; }
 const dayOf = t => new Date(new Date(t).setHours(0,0,0,0));
+// знижки: акція старту і промокоди (ставить база автоматично при створенні заявки)
+const DISC = { p1:"🎁 Акція старту: за 1 ₴", p50:"🎁 Акція старту: −50%", ref:"👭 Промокод друга: −10%", refb:"🎁 Бонус за друга: −10%" };
+const discOf = (d, v) => d==="p1" ? 1 : d==="p50" ? Math.max(1,Math.round(v*0.5/10)*10) : (d==="ref"||d==="refb") ? Math.round(v*0.9/10)*10 : v;
+function discHtml(o){ if(!o.discount) return "";
+  const hold = (o.discount==="p1"||o.discount==="p50") && !(paid(o)>0) && o.promo_until
+    ? (new Date(o.promo_until) > new Date() ? ` · бронь до ${new Date(o.promo_until).toLocaleString("uk-UA",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}` : " · <b>бронь минула</b> (місце вже вільне)") : "";
+  return `<div class="aibar" style="margin-bottom:12px"><span><b>${DISC[o.discount]||o.discount}</b>${o.base_total?` — без знижки ${fmt(o.base_total)}`:""}${o.promo&&o.discount==="ref"?` · код ${esc(o.promo)}`:""}${hold}<br><span class="small">Автору платимо як за повну ціну — знижку покриваєш ти.</span></span><button class="btn ghost sm" type="button" id="discOff">Зняти знижку</button></div>`; }
 function urgHint(o){ const k = urgK(o.defense, dayOf(o.defense_set_at || o.created_at)); if(k===1 || !itemsArr(o).length) return "";
-  const plain = priceOf(o,1), withU = priceOf(o,k); if(+o.total!==plain || withU===plain) return "";
-  return `<div class="aibar ho" style="margin-bottom:12px"><span>⏱ Захист менше ніж через ${k===1.5?3:7} днів від ${o.defense_set_at && Math.abs(new Date(o.defense_set_at)-new Date(o.created_at))>6e4 ? "зміни дати" : "замовлення"} — за прайсом з терміновістю ×${String(k).replace(".",",")} це <b>${fmt(withU)}</b>, а зараз стоїть ${fmt(plain)}.</span><button class="btn ghost sm" type="button" id="applyUrg" data-v="${withU}">Застосувати ${fmt(withU)}</button></div>`; }
+  const plain = priceOf(o,1), withU = priceOf(o,k), now = o.discount && +o.base_total ? +o.base_total : +o.total; if(now!==plain || withU===plain) return "";
+  if(o.discount==="p1") return "";
+  return `<div class="aibar ho" style="margin-bottom:12px"><span>⏱ Захист менше ніж через ${k===1.5?3:7} днів від ${o.defense_set_at && Math.abs(new Date(o.defense_set_at)-new Date(o.created_at))>6e4 ? "зміни дати" : "замовлення"} — за прайсом з терміновістю ×${String(k).replace(".",",")} це <b>${fmt(withU)}</b>, а зараз стоїть ${fmt(plain)}.</span><button class="btn ghost sm" type="button" id="applyUrg" data-v="${withU}">Застосувати ${fmt(o.discount?discOf(o.discount,withU):withU)}</button></div>`; }
 const itemsText = o => itemsArr(o).map(i=>i.t).join(", ");
 const active = o => !o.archived && o.status<LAST;
 const initials = n => String(n||"?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
@@ -737,7 +751,7 @@ function rowHtml(o){
   const due = dueLabel(o), rest = (o.total||0)-paid(o);
   return `<button class="row" type="button" data-id="${esc(o.id)}" aria-current="${o.id===openId}">
     <span class="av ${o.status===0&&!o.archived?"new":""}">${esc(initials(o.name))}</span>
-    <span class="t">${esc(o.name)} · №${esc(o.no)}${o.unread_staff>0?`<span class="msgc" title="Нові повідомлення">💬 ${o.unread_staff}</span>`:waiting(o)?`<span class="msgc w" title="Чекає відповіді">💬 чекає</span>`:""}${o.source==="telegram"?' <span title="Заявка з Telegram">✈️</span>':""}${o.tg_chat_id?' <span title="Сповіщення в Telegram підключено">🔔</span>':""}${o.status<LAST&&!o.archived?(o.executor_id?`<span class="ex">👤 ${esc(staffName(o.executor_id))}</span>`:o.approved?`<span class="ex no">шукаємо виконавця</span>`:o.status>0?`<span class="ex no">не затверджено</span>`:""):""}<span class="pill pillm st${o.status}">${SHORT[o.status]}</span><small>${esc(o.subject||"")}${o.subject?" — ":""}${esc(itemsText(o))}</small></span>
+    <span class="t">${esc(o.name)} · №${esc(o.no)}${o.discount?` <span title="${esc(DISC[o.discount]||"")}">${o.discount==="ref"?"👭":"🎁"}</span>`:""}${o.unread_staff>0?`<span class="msgc" title="Нові повідомлення">💬 ${o.unread_staff}</span>`:waiting(o)?`<span class="msgc w" title="Чекає відповіді">💬 чекає</span>`:""}${o.source==="telegram"?' <span title="Заявка з Telegram">✈️</span>':""}${o.tg_chat_id?' <span title="Сповіщення в Telegram підключено">🔔</span>':""}${o.status<LAST&&!o.archived?(o.executor_id?`<span class="ex">👤 ${esc(staffName(o.executor_id))}</span>`:o.approved?`<span class="ex no">шукаємо виконавця</span>`:o.status>0?`<span class="ex no">не затверджено</span>`:""):""}<span class="pill pillm st${o.status}">${SHORT[o.status]}</span><small>${esc(o.subject||"")}${o.subject?" — ":""}${esc(itemsText(o))}</small></span>
     <span class="d ${due.c}">${esc(due.t)}<small>${esc(o.level||"")}</small></span>
     <span class="pillc"><span class="pill st${o.status}">${SHORT[o.status]}</span></span>
     <span class="sum">${fmt(o.total)}<small class="${rest<=0&&o.total?"okc":"mut"}">${rest<=0&&o.total?"оплачено":"сплачено "+fmt(paid(o))}</small></span>
@@ -786,7 +800,7 @@ const HELP = [
   ["Напрям (складність предмета)", "Множник до всієї суми: гуманітарні ×1; економіка, облік, фінанси, маркетинг ×1,15; право, міжнародні відносини, публічне управління ×1,2; технічні, IT, математика, природничі ×1,3; медицина, фармація, біологія ×1,3; «інше / не знаю» ×1 (уточнює менеджер). Для школярів націнки немає. Приклад: технічна курсова = 1 800 × 1,3 = 2 340 ₴."],
   ["Терміновість", "Якщо до захисту менше 7 днів — ×1,2, менше 3 днів — ×1,5. Автоматично множник застосовується до посторінкових і поштучних послуг; ціну пакета при терміновості менеджер погоджує вручну (змінює суму в картці)."],
   ["Обсяг і доплата за сторінки", "Ціна пакета розрахована на обсяг із заявки. Якщо робота згодом виросте на 10 і більше сторінок — доплата погоджується окремо. Посторінкові послуги рахуються за кількістю сторінок (мінімум: звіт з практики — 15, тези/реферати — 5)."],
-  ["Знижки і акції", "Промокод друга (формат ZL-XXXX, не свій) — −10%. Акція старту: перші 3 оплачені замовлення — за 1 ₴, наступні 5 — зі знижкою 50%; знижки не сумуються, обсяг за акцією фіксується в Підтвердженні. Суму округлюємо до 10 ₴."],
+  ["Знижки і акції", "Акція старту: перші 3 оплачені замовлення — за 1 ₴, наступні 5 — зі знижкою 50%. Лише курсова й дешевші послуги — до 3 000 ₴ без знижки, без дипломної й магістерської; один раз на клієнта. Застосовується автоматично при створенні заявки (сайт, Telegram, вручну), місце бронюється на 2 доби: оплатив — місце його, ні — бронь знімається, ціна стає звичайною. Промокод друга (ZL- і 5 знаків) кожен клієнт бачить у своєму Кабінеті на сайті: новий клієнт із цим кодом у першій заявці отримує −10%, а власник коду — −10% на наступне замовлення, коли друг оплатить. Свій код не діє; знижки не сумуються (акція важливіша). Знижку видно в картці заявки → «Оплата», там її можна зняти. Автору платимо як за повну ціну. Суму округлюємо до 10 ₴."],
   ["Остаточна ціна", "Ціна на сайті й у боті — орієнтовна. Остаточну менеджер фіксує в Підтвердженні (у картці заявки → «Погоджена вартість»). Після погодження без згоди клієнта ціна не змінюється."],
   ["Оплата авторам (ставки)", "Ставка автора — відсоток від ціни послуги: курсова 800 з 1 800 (44,4%), дипломна 1 100 з 3 500 (31,4%), магістерська 2 000 з 5 500 (36,4%). Якщо ціна заявки вища (напрям, терміновість, доплата) — оплата автору зростає пропорційно. Ставки змінює власниця: Налаштування → Ставки виконавцям. Маркетинг — 15% від кожного платежу."]
  ]],
@@ -826,7 +840,7 @@ const HELP = [
   ["Як з вами зв'язатися / де писати?", "Пиши в чат у кабінеті на сайті (вхід за посиланням із листа на пошту) або нашому Telegram-боту — менеджер відповідає з 9:00 до 22:00, зазвичай протягом 15 хвилин. Ми не телефонуємо — так зручніше й усе зберігається в листуванні.", true],
   ["Не приходить лист для входу в кабінет", "Лист приходить протягом хвилини, англійською, від «Supabase Auth». Перевір, будь ласка, папки «Спам» і «Промоакції». Посилання діє 1 годину — якщо застаріло, відкрий «Кабінет» на сайті й натисни «Надіслати лист» ще раз.", true],
   ["Чи хтось дізнається, що я до вас звертався?", "Ні. Ми не передаємо твої дані й матеріали третім особам — це записано в договорі й політиці конфіденційності. До того ж ми консультуємо, а роботу пишеш ти сам — тож тобі нічого приховувати 🙂", true],
-  ["Є знижки?", "Так: якщо тебе запросив друг — його промокод (формат ZL-XXXX) дає −10%. А зараз ще діє акція старту: перші замовлення — за символічною ціною або зі знижкою 50%. Напиши, що потрібно, — підкажу, що діє саме для тебе.", true],
+  ["Є знижки?", "Так. Акція старту: перші 3 оплачені замовлення — за 1 ₴, наступні 5 — зі знижкою 50% (курсова й дешевші послуги до 3 000 ₴, без дипломної й магістерської, один раз на людину). Вона застосовується сама, якщо місця ще є: при оформленні місце бронюється на 2 доби — встигни оплатити, і воно твоє. Скільки місць лишилось, видно на сайті вгорі. А ще промокод друга: якщо тебе запросив друг — впиши його код (ZL-…) у першій заявці й отримай −10%. Свій код для друзів ти знайдеш у Кабінеті на сайті: коли друг оплатить своє замовлення, тобі −10% на наступне. Знижки не сумуються.", true],
   ["У яких програмах рахуєте статистику?", "У тій, яка потрібна тобі: Statistica, jamovi, JASP, SPSS чи Excel. Якщо вимог немає — оберемо самі. Порахуємо результати на твоїх даних і пояснимо, як їх описати й захистити.", true]
  ]]
 ];
@@ -1090,7 +1104,7 @@ function openOrder(id){
       <p class="small" style="margin-top:8px">Після затвердження всі виконавці отримують роботу в Telegram (без контактів клієнта й цін) — хто перший натисне «Беру», той і веде. Або признач виконавця сам(а).</p>
     </div>
     <div class="sec"><h3>Оплата <span class="${rest<=0&&o.total?"okc":"mut"}" style="font-size:14px">${rest<=0&&o.total?"оплачено повністю":"залишок "+fmt(rest)}</span></h3>
-      ${urgHint(o)}<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:12px"><div><label for="dTotal">Погоджена вартість, ₴</label><input id="dTotal" type="number" min="0" step="10" value="${o.total||0}"></div><button class="btn ghost sm" type="button" id="saveTotal" style="min-height:44px">Зберегти</button></div>
+      ${discHtml(o)}${urgHint(o)}<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:12px"><div><label for="dTotal">Погоджена вартість, ₴</label><input id="dTotal" type="number" min="0" step="10" value="${o.total||0}"></div><button class="btn ghost sm" type="button" id="saveTotal" style="min-height:44px">Зберегти</button></div>
       <div class="pay">
         ${[1,2].map(k=>`<div class="pb"><div class="h">${k===1?"Передоплата":"Друга частина"}${o["paid"+k]?`<span class="okc">✓</span>`:""}</div>
           <div class="f"><input type="number" min="0" id="pa${k}" value="${o["paid"+k]||Math.round((o.total||0)/2)}" aria-label="Сума"><input type="date" id="pd${k}" value="${o["paid"+k+"_at"]||iso(today())}" aria-label="Дата"></div>
@@ -1158,7 +1172,11 @@ function openOrder(id){
   $("stNext").onclick = ()=>setStatus(o.status+1);
   $("stRedo").onclick = ()=>setStatus(REDO, `${new Date().toLocaleDateString("uk-UA")}: викладач повернув на правки`);
   $("dEdit").onclick = ()=> openNewOrder(o);
-  if($("applyUrg")) $("applyUrg").onclick = ()=>{ $("dTotal").value = $("applyUrg").dataset.v; $("saveTotal").click(); };
+  if($("applyUrg")) $("applyUrg").onclick = async ()=>{ const v = +$("applyUrg").dataset.v;
+    if(!o.discount){ $("dTotal").value = v; $("saveTotal").click(); return; }
+    if(await DB.update(o.id,{ base_total:v, total:discOf(o.discount,v) })){ toast("Терміновість застосовано (зі знижкою)"); refreshAll(); openOrder(o.id); } };
+  if($("discOff")) $("discOff").onclick = async ()=>{ if(!confirm(`Зняти знижку з №${o.no}? Вартість стане ${fmt(o.base_total||o.total)}, а місце в акції звільниться.`)) return;
+    if(await DB.update(o.id,{ discount:null, total:+o.base_total||+o.total, promo_until:null })){ toast("Знижку знято"); refreshAll(); openOrder(o.id); } };
   $("saveTotal").onclick = async ()=>{ const v=Math.max(0,parseInt($("dTotal").value)||0), patch={total:v};
     // оплата автору йде за ціною: якщо її не міняли вручну, перераховуємо пропорційно новій сумі
     if(+o.executor_pay>0 && +o.executor_pay===execPayDefault(o)) patch.executor_pay = execPayDefault({...o,total:v});
@@ -1248,7 +1266,7 @@ function renderTeam(){
       <button class="btn ghost sm" type="button" data-tm="del" data-id="${esc(x.id)}" style="color:var(--acc-t)">Видалити</button></div>`}</div>`).join("");
   $("spM").value = SPLIT.marketing;
   if($("aiChatOn")) $("aiChatOn").checked = AI_CHAT;
-  renderMono();
+  renderMono(); renderPromo();
   $("rates").innerHTML = SVC.map((x,i)=>`<div style="align-items:center"><span>${esc(x[0])} <span class="mut">· ціна ${fmt(x[1])}${UNIT_SHORT[x[2]]}</span></span><span style="display:flex;align-items:center;gap:6px;flex:none;white-space:nowrap"><input type="number" min="0" step="1" data-rate="${i}" value="${rateOf(x[0])}" style="width:84px;flex:none;min-height:38px;text-align:right;padding:8px 10px"> ₴${UNIT_SHORT[x[2]]} <span class="mut" data-pct="${i}" style="min-width:52px;text-align:right">${pctTxt(rateOf(x[0]),x[1])}</span></span></div>`).join("");
   ratesHint();
 }
@@ -1258,6 +1276,12 @@ function ratesHint(){ document.querySelectorAll("[data-pct]").forEach(el=>{ cons
   const m=+$("spM").value||0, g=n=>+(document.querySelector(`[data-rate="${n}"]`)?.value||0);
   $("ratesHint").innerHTML = [[0,"Курсова"],[1,"Диплом"],[2,"Магістерська"]].map(([n,t])=>{ const p=SVC[n][1], e=g(n), mk=p*m/100, tx=p*0.06; return `${t} ${fmt(p)}: виконавцю ${fmt(e)}, маркетинг ${fmt(mk)}, податки ~${fmt(tx)} → <b>тобі ~${fmt(p-e-mk-tx)}</b> (сама — ~${fmt(p-mk-tx)})`; }).join("<br>"); }
 document.addEventListener("input",e=>{ if(e.target.matches("[data-rate],#spM")) ratesHint(); });
+function renderPromo(){ const el=$("promoSt"); if(!el) return;
+  const all = orders.filter(o=>o.discount), now = new Date();
+  const cnt = t => { const l = all.filter(o=>o.discount===t); return { paid:l.filter(o=>paid(o)>0).length, hold:l.filter(o=>!(paid(o)>0) && !o.archived && o.promo_until && new Date(o.promo_until)>now).length }; };
+  const a = cnt("p1"), b = cnt("p50"), r = all.filter(o=>o.discount==="ref").length, rb = all.filter(o=>o.discount==="refb").length;
+  const line = (t,c,lim) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><span>${t}</span><span><b>${c.paid}</b> оплачено · ${c.hold} у броні · <b>вільно ${Math.max(0,lim-c.paid-c.hold)}</b> з ${lim}</span></div>`;
+  el.innerHTML = line("🎁 За 1 ₴",a,3) + line("🎁 −50%",b,5) + `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><span>👭 Промокоди друга</span><span>${r} ${plural(r,"заявка","заявки","заявок")} · бонусів використано ${rb}</span></div>`; }
 function renderMono(){ const el=$("monoSt"); if(!el) return;
   el.innerHTML = MONO?.account ? `<p style="margin:0 0 10px"><b class="okc">✅ Підключено</b> · рахунок …${esc(MONO.iban_tail||"")} · з ${new Date(MONO.connected_at).toLocaleDateString("uk-UA")}</p><button class="btn ghost sm" type="button" id="monoBtn">Перепідключити</button>`
     : `<p class="small" style="margin:0 0 10px">1) На api.monobank.ua активуй персональний токен. 2) Встав його в Supabase → Edge Functions → Secrets як <b>MONO_TOKEN</b>. 3) Натисни кнопку нижче.</p><button class="btn acc sm" type="button" id="monoBtn">Підключити monobank</button>`;

@@ -1197,7 +1197,7 @@ async function cabPick(id){
       if(error){ toast("Не вдалося надіслати. Спробуй ще раз."); return; }
       o.reviewed = true; $("rateBox").innerHTML = "<b>Дякуємо за відгук! 💛</b>"; }; }
   $("cFiles").onchange = ()=>{ const fs=[...$("cFiles").files]; $("cFl").textContent = fs.length ? "📎 "+fs.map(f=>f.name).join(", ") : "Можна надсилати методичку, чернетки, фото зауважень — до 20 МБ кожен файл."; };
-  $("cbox").onclick = async e=>{ const b=e.target.closest("[data-file]"); if(!b) return; const { data:u, error } = await sbc.storage.from("chat").createSignedUrl(b.dataset.file, 600); if(error){ toast("Файл недоступний"); return; } window.open(u.signedUrl,"_blank","noopener"); };
+  $("cbox").onclick = async e=>{ const b=e.target.closest("[data-file]"); if(!b) return; const { data:u, error } = await sbc.storage.from("chat").createSignedUrl(b.dataset.file, 600, /\.(pdf|png|jpe?g|gif|webp|txt)$/i.test(b.dataset.name||"") ? undefined : { download: b.dataset.name || true }); if(error){ toast("Файл недоступний"); return; } window.open(u.signedUrl,"_blank","noopener"); };
   $("cF").onsubmit = async e=>{ e.preventDefault(); const t=$("cT").value.trim(), fs=[...$("cFiles").files]; if(!t && !fs.length) return;
     const btn = e.submitter; if(btn) btn.disabled = true;
     const files = [];
@@ -1262,7 +1262,7 @@ document.addEventListener("click", async e=>{ const b=e.target.closest("#callMgr
   const { data } = await sbc.from("messages").select("*").eq("order_id",cabSel).order("created_at").limit(500); cabMsgs = data||cabMsgs; cabDraw(); toast("👩‍💼 Менеджера покликано — він відповість тут"); });
 function cabDraw(){
   const b = $("cbox"); if(!b) return;
-  b.innerHTML = cabMsgs.length ? cabMsgs.map(m=>`<div class="bub ${m.sender==="client"?"me":""}">${m.body?esc(m.body):""}${(m.files||[]).length?`<span class="fl">${m.files.map(f=>`<button type="button" data-file="${esc(f.path)}">📎 ${esc(f.name)}</button>`).join("")}</span>`:""}<span class="mt">${m.sender==="client"?"Ти":m.sender==="ai"?"🤖 Помічник Чілсесії":"Менеджер Чілсесії"} · ${tShort(m.created_at)}</span></div>`).join("")
+  b.innerHTML = cabMsgs.length ? cabMsgs.map(m=>`<div class="bub ${m.sender==="client"?"me":""}">${m.body?esc(m.body):""}${(m.files||[]).length?`<span class="fl">${m.files.map(f=>`<button type="button" data-file="${esc(f.path)}" data-name="${esc(f.name||"")}">📎 ${esc(f.name)}</button>`).join("")}</span>`:""}<span class="mt">${m.sender==="client"?"Ти":m.sender==="ai"?"🤖 Помічник Чілсесії":"Менеджер Чілсесії"} · ${tShort(m.created_at)}</span></div>`).join("")
     : `<p class="small">Тут буде ваше листування. Напиши, з чим потрібна допомога, або надішли методичку 👇</p>`;
   b.scrollTop = b.scrollHeight;
 }

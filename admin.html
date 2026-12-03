@@ -164,6 +164,8 @@ body.resizing .drawer{transition:none}
 .aibar.ho{background:rgba(255,184,0,.14);border:1px solid rgba(255,184,0,.45)}
 .msg .mt{display:block;font-size:11px;color:var(--mut);margin-top:4px;white-space:normal}
 .msg .fl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.msg .fl .fw{display:inline-flex;gap:2px;max-width:100%}
+.msg .fl .fw button:first-child{border-radius:10px 0 0 10px}.msg .fl .fw .dl{border-radius:0 10px 10px 0;flex:none;padding:6px 9px}
 .msg .fl button{border:0;background:var(--s3);color:var(--ink);border-radius:10px;padding:6px 10px;font:600 13px Manrope,sans-serif;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chatf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
 .chatf textarea{min-height:48px;height:48px}
@@ -962,7 +964,7 @@ const MSG = {
     if(!LIVE){ const m={...row,id:rnd(10),created_at:new Date().toISOString()}; const a=ls.get("msgs",[]); a.push(m); ls.set("msgs",a); return m; }
     const { data, error } = await sb.from("messages").insert(row).select().single(); if(error){ toast("Не надіслано: "+error.message); return null; } return data; },
   async read(o){ if(!(o.unread_staff>0)) return; o.unread_staff = 0; if(LIVE){ const { error } = await sb.rpc("staff_read",{ p:o.id }); if(error) console.error(error); } else ls.set("orders",orders); renderKpis(); renderChats(); },
-  async url(path){ if(!LIVE) return null; const { data, error } = await sb.storage.from("chat").createSignedUrl(path, 600); if(error){ toast("Файл недоступний"); return null; } return data.signedUrl; }
+  async url(path, download){ if(!LIVE) return null; const { data, error } = await sb.storage.from("chat").createSignedUrl(path, 600, download ? { download } : undefined); if(error){ toast("Файл недоступний"); return null; } return data.signedUrl; }
 };
 function whereReply(o){
   const w = []; if(o.tg_chat_id) w.push("у Telegram-бот"); if(o.client_user_id) w.push("у кабінет на сайті");
@@ -1001,7 +1003,7 @@ function chatSecHtml(o){
 }
 function msgHtml(m){
   const who = m.sender==="ai" ? "🤖 ШІ-помічник" : m.sender==="staff" ? (staffName(m.staff_id)||"Команда") : (m.via==="telegram"?"Клієнт · Telegram":"Клієнт · сайт");
-  const fl = (m.files||[]).length ? `<span class="fl">${m.files.map(f=>`<button type="button" data-file="${esc(f.path)}">📎 ${esc(f.name)}</button>`).join("")}</span>` : "";
+  const fl = (m.files||[]).length ? `<span class="fl">${m.files.map(f=>`<span class="fw"><button type="button" data-file="${esc(f.path)}" data-name="${esc(f.name||"")}" title="Відкрити">📎 ${esc(f.name)}</button><button type="button" class="dl" data-dl="${esc(f.path)}" data-name="${esc(f.name||"")}" title="Завантажити з цією назвою" aria-label="Завантажити">⬇</button></span>`).join("")}</span>` : "";
   return `<div class="msg ${m.sender==="staff"?"me":m.sender==="ai"?"ai":""}">${m.body?esc(m.body):""}${fl}<span class="mt">${esc(who)} · ${tShort(m.created_at)}</span></div>`;
 }
 function drawChat(){ const b=$("chatBox"); if(!b) return; b.innerHTML = MSGS.length ? MSGS.map(msgHtml).join("") : `<p class="small">Повідомлень ще немає.</p>`; b.scrollTop = b.scrollHeight; }
@@ -1023,7 +1025,16 @@ async function initChat(o){
     $("tplQ").oninput = ()=>{ const q=$("tplQ").value.toLowerCase(); p.querySelectorAll("[data-tpl]").forEach(b=>b.hidden = !!q && !(b.textContent+" "+clientAnswers()[+b.dataset.tpl][1]).toLowerCase().includes(q)); };
     p.onclick = e=>{ const b=e.target.closest("[data-tpl]"); if(!b) return; const t=$("chatT"); t.value = (t.value?t.value+"\n\n":"")+clientAnswers()[+b.dataset.tpl][1]; p.hidden=true; t.focus(); }; };
   $("chatT").onkeydown = e=>{ if(e.key==="Enter" && (e.ctrlKey||e.metaKey)) $("chatF").requestSubmit(); };
-  $("chatBox").onclick = async e=>{ const b=e.target.closest("[data-file]"); if(!b) return; const u = await MSG.url(b.dataset.file); if(u) window.open(u,"_blank","noopener"); else if(!LIVE) toast("У демо файли не зберігаються"); };
+  $("chatBox").onclick = async e=>{
+    const d=e.target.closest("[data-dl]"), b=e.target.closest("[data-file]"); if(!d && !b) return;
+    if(!LIVE){ toast("У демо файли не зберігаються"); return; }
+    const el = d||b, name = el.dataset.name || "file";
+    if(d){ const u = await MSG.url(d.dataset.dl, name); if(u){ const a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); } return; }
+    // відкрити: PDF, фото, текст — у браузері; Word/Excel/PowerPoint — у переглядачі Microsoft Office
+    const w = window.open("about:blank","_blank"); const u = await MSG.url(b.dataset.file); if(!u){ w?.close(); return; }
+    const office = /\.(docx?|xlsx?|pptx?|odt|rtf)$/i.test(name) || /\.(docx?|xlsx?|pptx?|odt|rtf)$/i.test(b.dataset.file);
+    const target = office ? "https://view.officeapps.live.com/op/view.aspx?src="+encodeURIComponent(u) : u;
+    if(w) w.location.href = target; else window.open(target,"_blank","noopener"); };
   $("chatF").onsubmit = async e=>{ e.preventDefault(); const t=$("chatT").value.trim(), fs=[...$("chatFiles").files]; if(!t&&!fs.length) return;
     const btn=e.submitter; if(btn) btn.disabled=true;
     const m = await MSG.send(o, t, fs); if(btn) btn.disabled=false;

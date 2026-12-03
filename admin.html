@@ -55,7 +55,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-botto
 .main{padding:24px clamp(16px,3vw,36px) 60px}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:20px}
 .demo{display:flex;gap:10px;align-items:center;background:rgba(255,181,71,.12);color:var(--warn);border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;margin-bottom:18px}
-.tabs{display:none}
+.tabs{display:none}.moreNav{display:none}
 [data-roles].rh{display:none!important}
 .ex{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(199,155,255,.14);color:var(--vio);margin-left:6px;vertical-align:1px}
 .ex.no{background:rgba(255,181,71,.14);color:var(--warn)}
@@ -79,6 +79,9 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-botto
  .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--tabsbg);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
  .tabs a{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:54px;justify-content:center;text-decoration:none;color:var(--mut);font-size:11px;font-weight:700;position:relative}
  .tabs a svg{width:23px;height:23px}
+ .moreNav{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:18px}
+ .moreNav a{display:flex;align-items:center;gap:10px;padding:16px;border-radius:16px;background:var(--s1);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700}
+ .moreNav a svg{width:22px;height:22px;flex:none}
  .tabs a[aria-current=page]{color:var(--ink)}
  .tabs .badge{position:absolute;top:2px;right:calc(50% - 26px);min-width:18px;height:18px;font-size:11px}
 }
@@ -360,6 +363,11 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
 
     <!-- НАЛАШТУВАННЯ -->
     <section data-view="settings">
+      <nav class="moreNav" aria-label="Інші розділи">
+        <a href="#reviews" data-roles="owner manager">ICON:star Відгуки</a>
+        <a href="#help" data-roles="owner manager">ICON:help Довідка</a>
+        <a href="#finance" data-roles="owner">ICON:money Фінанси</a>
+      </nav>
       <div class="top"><h1>Налаштування</h1></div>
       <div class="fin" data-roles="owner" style="margin-bottom:14px">
         <div class="panel">
@@ -493,7 +501,7 @@ const ICONS = {
   gear:'<path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4.4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4.4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/>'
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
-document.querySelectorAll(".nav a,.tabs a").forEach(a=>a.innerHTML=a.innerHTML.replace(/ICON:(\w+)/,(_,k)=>svg(k)));
+document.querySelectorAll(".nav a,.tabs a,.moreNav a").forEach(a=>a.innerHTML=a.innerHTML.replace(/ICON:(\w+)/,(_,k)=>svg(k)));
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);

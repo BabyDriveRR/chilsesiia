@@ -318,7 +318,7 @@ async function aiEnabled(): Promise<boolean> {
   aiFlag = { v, t: Date.now() };
   return v;
 }
-const AI_FIELDS = "id,no,status,level,subject,topic,pages,area,defense,deadline,items,total,paid1,paid2,research,research_base,research_help,uniq,uniq_system,ready,program,message,name,notes,ai_mode,created_at";
+const AI_FIELDS = "id,no,status,level,subject,topic,pages,area,defense,defense_set_at,deadline,items,total,paid1,paid2,research,research_base,research_help,uniq,uniq_system,ready,program,message,name,notes,ai_mode,created_at";
 const svcLine = (s: Svc) => `${s.t}: ${s.u === "page" ? `${s.p} ₴/стор.${s.min ? ` (мін. ${s.min} стор. = ${s.p * s.min} ₴)` : ""}` : s.u === "hr" ? `${s.p} ₴/год` : s.u === "pc" ? `від ${s.p} ₴ за шт.` : `від ${s.p} ₴`}`;
 const AI_TOOLS = [
   { name: "reply", description: "Надіслати відповідь клієнту в чат заявки.", input_schema: { type: "object", properties: { text: { type: "string", description: "Текст повідомлення клієнту українською, на «ти»." } }, required: ["text"] } },
@@ -423,6 +423,20 @@ async function aiReply(orderId: string, trigger: any): Promise<boolean> {
   const note = cut(up.note, 600);
   if (note) patch.notes = `${o.notes ? o.notes + "\n" : ""}🤖 ${new Date().toISOString().slice(0, 10)}: ${note}`.slice(-4000);
   if (Object.keys(patch).length) await db(`orders?id=eq.${orderId}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(patch) });
+  // нова дата захисту стала терміновішою → ціну погоджує менеджер
+  if (patch.defense && patch.defense !== o.defense) {
+    const dayStart = (t: string | number | Date) => { const x = new Date(t); x.setUTCHours(0, 0, 0, 0); return x.getTime(); };
+    const kOf = (def: string, from: number) => { const d = Math.round((dayStart(def) - from) / 864e5); return d < 3 ? 1.5 : d < 7 ? 1.2 : 1; };
+    const kOld = o.defense ? kOf(o.defense, dayStart(o.defense_set_at || o.created_at)) : 1, kNew = kOf(String(patch.defense), dayStart(Date.now()));
+    if (kNew > kOld) {
+      const am = o.level === "Школяр" ? 1 : (areaOf(o.area || "")?.[2] || 1);
+      const price = (k: number) => Math.round((Array.isArray(o.items) ? o.items : []).reduce((s: number, i: any) => s + (+i.p || 0) * (i.u === "fix" ? 1 : (+i.q || 1)) * (i.u === "hr" ? 1 : k), 0) * am / 10) * 10;
+      const sug = price(kNew), cur = +o.total || 0;
+      await handoff(o, `Клієнт переніс захист на ${String(patch.defense).split("-").reverse().join(".")} — це терміново (×${String(kNew).replace(".", ",")}). ${sug > cur ? `За прайсом ${sug} ₴ замість ${cur} ₴ — погодь нову ціну й зміни суму в заявці.` : "Перевір суму в заявці."}`,
+        "Записав нову дату захисту 👍 Оскільки термін став коротшим, вартість може змінитися — менеджер підтвердить суму тут найближчим часом.");
+      return true;
+    }
+  }
   const ho = calls.find((x) => x.name === "handoff");
   if (ho) { await handoff(o, ho.input?.reason, cut(ho.input?.text, 4000) || "Передав твоє питання менеджеру — він відповість тут найближчим часом 🙌"); return true; }
   const text = cut(calls.find((x) => x.name === "reply")?.input?.text, 4000);

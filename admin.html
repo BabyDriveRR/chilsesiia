@@ -74,6 +74,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-botto
 .job h3{margin:0;font-size:17px}
 .job .meta{display:flex;flex-wrap:wrap;gap:6px}
 @media(max-width:900px){
+ .dgrip{display:none!important}
  .app{grid-template-columns:minmax(0,1fr)}.side{display:none}
  body{padding-bottom:80px}
  .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--tabsbg);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
@@ -124,8 +125,14 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-botto
 .empty{padding:28px;text-align:center;color:var(--mut);border:1px dashed var(--hov);border-radius:18px}
 @media(max-width:1100px){.row{grid-template-columns:44px minmax(0,1fr) auto}.row .d,.row .pillc{display:none}}
 /* detail drawer */
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--drawer);border-left:1px solid var(--line);z-index:50;overflow-y:auto;padding:22px 22px 40px;transform:translateX(100%);transition:transform .25s ease,visibility .25s;visibility:hidden}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(var(--dw,560px),100%);background:var(--drawer);border-left:1px solid var(--line);z-index:50;overflow-y:auto;padding:22px 22px 40px;transform:translateX(100%);transition:transform .25s ease,visibility .25s;visibility:hidden}
 .drawer.on{transform:none;visibility:visible;box-shadow:-30px 0 60px rgba(0,0,0,.35)}
+.dgrip{position:fixed;top:0;bottom:0;right:calc(min(var(--dw,560px),100%) - 7px);width:14px;z-index:51;cursor:ew-resize;display:none;touch-action:none}
+.dgrip::after{content:"";position:absolute;left:5px;top:50%;width:4px;height:56px;margin-top:-28px;border-radius:4px;background:var(--line);transition:background .15s}
+.dgrip:hover::after,.dgrip.drag::after{background:var(--acc)}
+.drawer.on ~ .dgrip{display:block}
+body.resizing{cursor:ew-resize;user-select:none}
+body.resizing .drawer{transition:none}
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:45}
 @media(prefers-reduced-motion:reduce){.drawer{transition:none}}
 .dh{display:flex;align-items:flex-start;gap:12px;margin-bottom:16px}
@@ -144,8 +151,9 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-botto
 .ai{background:var(--s1);border-radius:var(--r);padding:16px;margin-bottom:18px}
 .ai .log{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto;margin:10px 0}
 .ai form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-.tplbox{position:relative}
-.tplpop{position:absolute;bottom:52px;right:0;width:min(420px,86vw);max-height:340px;overflow-y:auto;background:var(--s2);border:1px solid var(--line);border-radius:16px;padding:8px;z-index:5;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.tplbox{position:static}.chatf{position:relative}
+.tplpop{position:absolute;bottom:calc(100% + 8px);left:0;right:0;width:auto;max-height:min(420px,60vh);overflow-y:auto;background:var(--s2);border:1px solid var(--line);border-radius:16px;padding:8px;z-index:5;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.tplpop.down{bottom:auto;top:calc(100% + 8px)}
 .tplpop button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);padding:9px 10px;border-radius:10px;font:600 14px Manrope,sans-serif;cursor:pointer}
 .tplpop button:hover{background:var(--s3)}
 .chat{display:flex;flex-direction:column;gap:8px;max-height:380px;overflow-y:auto;padding:4px 2px 8px;margin-bottom:10px}
@@ -478,6 +486,7 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
 
 <div class="scrim" id="scrim" hidden></div>
 <aside class="drawer" id="drawer" aria-label="Заявка"></aside>
+<div class="dgrip" id="dgrip" title="Потягни, щоб змінити ширину · подвійний клік — стандартна" role="separator" aria-orientation="vertical" aria-label="Ширина картки заявки"></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>/* qrcode-generator 1.4.4, MIT (c) Kazuhiko Arase */
@@ -520,6 +529,17 @@ const iso = d => new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().s
 const dmy = s => s ? s.slice(0,10).split("-").reverse().join(".") : "—";
 const daysTo = s => s ? Math.round((new Date(s)-today())/864e5) : null;
 const plural = (n,a,b,c) => { n=Math.abs(n); const m=n%10,h=n%100; return m===1&&h!==11?a:(m>=2&&m<=4&&(h<10||h>=20))?b:c; };
+// ширина картки заявки: тягни за лівий край (запам'ятовується на пристрої)
+(()=>{ const root=document.documentElement, g=document.getElementById("dgrip"); const MIN=420;
+  const setW = w => { w=Math.round(Math.max(MIN, Math.min(w, window.innerWidth-240))); root.style.setProperty("--dw", w+"px"); return w; };
+  try{ const v=+localStorage.getItem("zalik_admin_dw"); if(v) setW(v); }catch(e){}
+  let on=false;
+  g.addEventListener("pointerdown", e=>{ on=true; g.setPointerCapture(e.pointerId); g.classList.add("drag"); document.body.classList.add("resizing"); e.preventDefault(); });
+  g.addEventListener("pointermove", e=>{ if(on) setW(window.innerWidth - e.clientX); });
+  const stop = ()=>{ if(!on) return; on=false; g.classList.remove("drag"); document.body.classList.remove("resizing"); try{ localStorage.setItem("zalik_admin_dw", parseInt(getComputedStyle(root).getPropertyValue("--dw"))||560); }catch(e){} };
+  g.addEventListener("pointerup", stop); g.addEventListener("pointercancel", stop);
+  g.addEventListener("dblclick", ()=>{ root.style.removeProperty("--dw"); try{ localStorage.removeItem("zalik_admin_dw"); }catch(e){} });
+})();
 let tt; const toast = m => { const t=$("toast"); t.textContent=m; t.classList.add("on"); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove("on"),1800); };
 async function copy(t){ try{ await navigator.clipboard.writeText(t); toast("Скопійовано"); }catch(_){ toast("Не вдалося скопіювати"); } }
 const ls = { get(k,d){ try{ const v=localStorage.getItem("zalik_admin_"+k); return v?JSON.parse(v):d; }catch(_){ return d; } }, set(k,v){ try{ localStorage.setItem("zalik_admin_"+k,JSON.stringify(v)); }catch(_){} } };
@@ -959,7 +979,7 @@ async function initChat(o){
   MSGS = []; const id = o.id;
   MSGS = await MSG.list(id); if(openId!==id) return; drawChat(); MSG.read(o);
   $("chatFiles").onchange = ()=>{ const n=$("chatFiles").files.length; $("chatFl").textContent = n ? `Файлів: ${n} — ${[...$("chatFiles").files].map(f=>f.name).join(", ")}` : ""; };
-  $("tplBtn").onclick = ()=>{ const p=$("tplPop"); if(!p.hidden){ p.hidden=true; return; } p.innerHTML = `<input id="tplQ" placeholder="Пошук відповіді…" style="min-height:38px;margin-bottom:6px">`+clientAnswers().map((x,i)=>`<button type="button" data-tpl="${i}">${esc(x[0])}</button>`).join(""); p.hidden=false; $("tplQ").focus();
+  $("tplBtn").onclick = ()=>{ const p=$("tplPop"); if(!p.hidden){ p.hidden=true; return; } p.innerHTML = `<input id="tplQ" placeholder="Пошук відповіді…" style="min-height:38px;margin-bottom:6px">`+clientAnswers().map((x,i)=>`<button type="button" data-tpl="${i}">${esc(x[0])}<span style="display:block;font-weight:500;font-size:12.5px;color:var(--mut);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x[1])}</span></button>`).join(""); p.hidden=false; const fr=$("chatF").getBoundingClientRect(); p.classList.toggle("down", fr.top < Math.min(420, innerHeight*.6)+16); p.scrollIntoView({block:"nearest"}); $("tplQ").focus({preventScroll:true});
     $("tplQ").oninput = ()=>{ const q=$("tplQ").value.toLowerCase(); p.querySelectorAll("[data-tpl]").forEach(b=>b.hidden = !!q && !(b.textContent+" "+clientAnswers()[+b.dataset.tpl][1]).toLowerCase().includes(q)); };
     p.onclick = e=>{ const b=e.target.closest("[data-tpl]"); if(!b) return; const t=$("chatT"); t.value = (t.value?t.value+"\n\n":"")+clientAnswers()[+b.dataset.tpl][1]; p.hidden=true; t.focus(); }; };
   $("chatT").onkeydown = e=>{ if(e.key==="Enter" && (e.ctrlKey||e.metaKey)) $("chatF").requestSubmit(); };

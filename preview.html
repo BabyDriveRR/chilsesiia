@@ -797,7 +797,7 @@ const BOT = "chilsesiia_bot";
 const tgLink = (no, code) => BOT && code ? `https://t.me/${BOT}?start=l${no}_${code}` : "";
 const newCode = () => { const A="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"; const r=new Uint32Array(12); try{ crypto.getRandomValues(r); }catch(_){ for(let i=0;i<12;i++) r[i]=Math.floor(Math.random()*1e9); } return Array.from(r,x=>A[x%A.length]).join(""); };
 const sbHeaders = () => ({ apikey: SUPABASE.anonKey, "Content-Type": "application/json" });
-const PAY = { name: "ФОП Мартинюк Владислава Михайлівна", iban: "UA000000000000000000000000000", code: "0000000000" };
+const PAY = { name: "ФОП Мартинюк Владислава Михайлівна", iban: "UA843220010000026005380124435", code: "3711200808" };
 const LEGAL = { date: "[дата публікації]", address: "34513, Рівненська обл., Сарненський р-н, с. Карпилівка, вул. Миру, 9", bank: "АТ «Універсал Банк» (monobank)", email: "chilsesiia@gmail.com", telegram: "@chilsesiia", site: "chilsesiia.com.ua" };
 
 // Послуги: id, група (uni/sch/all), назва, опис, ціна, одиниця (fix/page/hr), іконка, мітка

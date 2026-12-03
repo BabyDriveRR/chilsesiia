@@ -405,6 +405,11 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
         </div>
       </div>
       <div class="panel" data-roles="owner" style="margin-bottom:14px">
+        <h3>💰 Оплати підтверджуються самі (monobank)</h3>
+        <p class="small" style="margin:4px 0 12px">Кожен вхідний платіж на рахунок ФОП бот звіряє з номером замовлення в призначенні й сам позначає передоплату чи другу частину. Тобі в Telegram приходить «💰 Оплата … надійшла», клієнту — підтвердження. Платежі без номера — сповіщення, щоб позначити вручну. Ключ monobank дає лише перегляд виписки.</p>
+        <div id="monoSt"></div>
+      </div>
+      <div class="panel" data-roles="owner" style="margin-bottom:14px">
         <h3>🤖 ШІ відповідає клієнтам</h3>
         <p class="small" style="margin:4px 0 12px">ШІ сам відповідає в чатах заявок (сайт і Telegram) за довідкою, уточнює й записує в заявку тему, обсяг, дату захисту. Якщо не знає відповіді, бачить знижку, скаргу чи оплату — кличе менеджера (🙋), а клієнт може натиснути «Покликати менеджера». Коли менеджер пише в чат, ШІ в цій заявці замовкає.</p>
         <label style="display:flex;gap:10px;align-items:center;font-weight:700"><input type="checkbox" id="aiChatOn" style="width:22px;height:22px"> Увімкнено для всіх заявок</label>
@@ -640,6 +645,7 @@ const DB = {
       const { data: st } = await sb.from("staff").select("*").order("created_at"); STAFF = st || [me];
       const { data: sp } = await sb.from("settings").select("value").eq("key","split").maybeSingle(); if(sp?.value) SPLIT = { ...SPLIT, ...sp.value };
       const { data: ac } = await sb.from("settings").select("value").eq("key","ai_chat").maybeSingle(); AI_CHAT = ac?.value?.on !== false;
+      const { data: mc } = await sb.from("settings").select("value").eq("key","mono").maybeSingle(); MONO = mc?.value || null;
     } else STAFF = [me];
     return true;
   },
@@ -703,7 +709,8 @@ function dueLabel(o){
 
 /* ---------- Заявки ---------- */
 const waiting = o => o.ai_mode==="handoff" || (!!o.last_client_msg_at && (!o.last_staff_msg_at || o.last_client_msg_at > o.last_staff_msg_at));
-let AI_CHAT = true; // загальний вимикач ШІ-відповідей (settings.ai_chat)
+let AI_CHAT = true;
+let MONO = null; // підключення monobank для автопідтвердження оплат // загальний вимикач ШІ-відповідей (settings.ai_chat)
 const FILTERS = [["all","Усі",o=>!o.archived],["msg","💬 Чекають відповіді",o=>waiting(o)||o.unread_staff>0],["new","Нові",o=>!o.archived&&o.status===0],["pay","Чекають оплату",o=>!o.archived&&((o.status<=1&&!o.paid1)||(o.status===3&&!o.paid2))],["work","В роботі",o=>!o.archived&&o.status>=1&&o.status<LAST],["noexec","Без виконавця",o=>active(o)&&!o.executor_id],["done","Готові",o=>!o.archived&&o.status===LAST],["arch","Архів",o=>o.archived]];
 let filter = "all", openId = null;
 
@@ -791,6 +798,7 @@ const HELP = [
   ["Автоматичні нагадування", "Щодня о 9:00 бот сам: нагадує виконавцю про здачу за 3 дні, за 1 день і в день дедлайну; пише власниці й менеджеру «Ранкове зведення» — прострочені роботи й хто ще не сплатив 2-гу частину; через 2 дні після того, як заявка пройшла етап «Погодження з керівником» (клієнт надіслав погоджений зміст/вступ з методами), нагадує клієнту про другу частину оплати — один раз, у бот або на пошту."],
   ["Відгуки", "Коли заявка переходить на етап «Готово до захисту», клієнт отримує прохання оцінити 1–5 (у бот або листом із посиланням у кабінет), може написати відгук і дозволити показ на сайті. Меню «Відгуки»: середня оцінка, усі відгуки, галочка «Показувати на сайті» (лише для тих, хто дозволив). Показані відгуки з'являються на головній сторінці сайту."],
   ["Клієнт платить сам у кабінеті", "У кабінеті на сайті біля заявки є блок «💳 Оплата»: кнопка «Оплатити передоплату» (або «Оплатити залишок»), QR-код, кнопка «Оплатити в банку» й реквізити з копіюванням. Там же клієнт бачить статус кожної частини: «не оплачено» / «⏳ перевіряємо» / «✓ отримано». Після оплати клієнт тисне «✅ Я оплатив(ла)» — у чат заявки приходить повідомлення, а тобі сповіщення. Перевір надходження в банку й познач оплату в картці заявки → «Оплата» → «Позначити отриманою» — тоді в кабінеті клієнта з'явиться ✓."],
+  ["Автоматичне підтвердження оплат (monobank)", "Коли monobank підключено (Налаштування → «Оплати підтверджуються самі»), кожен вхідний платіж на рахунок ФОП бот перевіряє: шукає в призначенні номер замовлення («№920414» чи просто 920414) і сам позначає передоплату, а якщо вона вже є — другу частину. Тобі в Telegram — «💰 Оплата 565 ₴ за №… надійшла», клієнту — «Передоплату отримано», у кабінеті — «✓ отримано». Якщо сума відрізняється від очікуваної — буде «⚠️ перевір суму». Платіж без номера замовлення бот не чіпає й просить позначити вручну. Ключ monobank дає лише перегляд виписки — переказувати гроші ним не можна."],
   ["Як змінити дані заявки", "Відкрий заявку → розділ «Про роботу» → «✏️ Змінити дані». Можна змінити ім'я й контакт клієнта, предмет, напрям, тему, обсяг, дату захисту, унікальність, послуги, суму й коментар. Сума сама не перераховується, поки не зміниш послуги, напрям чи дату захисту або не натиснеш «Порахувати». Якщо до захисту менше 7 днів — ціна ×1,2, менше 3 днів — ×1,5 (як на сайті й у боті; погодинні послуги без надбавки) — тож погоджену ціну випадково не зіб'єш. Якщо оплату автору не міняли вручну, вона оновиться разом із сумою. Клієнту нічого не надсилається — про зміни напиши йому в чат."],
   ["ШІ відповідає клієнтам у чаті", "У чатах заявок (кабінет на сайті й Telegram) клієнту спершу відповідає 🤖 ШІ-помічник: пояснює етапи, оплату, терміни й формат роботи за цією довідкою, уточнює та сам записує в заявку тему, обсяг, дату захисту, базу дослідження й вимоги (нотатки з позначкою 🤖 — у полі нотаток). Ціни називає лише «від» і каже, що остаточну суму підтвердить менеджер. Якщо питання поза довідкою, про знижку, повернення, скаргу чи нестандартне — ШІ кличе менеджера: тобі в Telegram приходить «🙋 Потрібна допомога менеджера», а в адмінці чат позначено 🙋 і він у фільтрі «Чекають відповіді». Клієнт теж може натиснути «Покликати менеджера». Щойно менеджер пише в чат — ШІ в цій заявці замовкає; повернути його можна кнопкою над чатом. Загальний вимикач — Налаштування → «ШІ відповідає клієнтам»."],
   ["Мої платежі й нагадування про оплату", "Фінанси → «Мої платежі»: домен, DNS nic.ua, ЄСВ, єдиний податок — з датою, сумою й посиланням, де оплатити. За 14, 7, 3, 1 день і в день оплати бот пише власнику в Telegram, а вгорі «Заявок» з'являється жовта плашка. Після оплати натисни «✓ Оплачено» — дата перенесеться на наступний період. Там само видно, скільки місця зайнято в Supabase (файли з 1 ГБ, база з 500 МБ); з 80% — попередження, час на тариф Pro (~25 $/міс). Бачить лише власник."],
@@ -1223,6 +1231,7 @@ function renderTeam(){
       <button class="btn ghost sm" type="button" data-tm="del" data-id="${esc(x.id)}" style="color:var(--acc-t)">Видалити</button></div>`}</div>`).join("");
   $("spM").value = SPLIT.marketing;
   if($("aiChatOn")) $("aiChatOn").checked = AI_CHAT;
+  renderMono();
   $("rates").innerHTML = SVC.map((x,i)=>`<div style="align-items:center"><span>${esc(x[0])} <span class="mut">· ціна ${fmt(x[1])}${UNIT_SHORT[x[2]]}</span></span><span style="display:flex;align-items:center;gap:6px;flex:none;white-space:nowrap"><input type="number" min="0" step="1" data-rate="${i}" value="${rateOf(x[0])}" style="width:84px;flex:none;min-height:38px;text-align:right;padding:8px 10px"> ₴${UNIT_SHORT[x[2]]} <span class="mut" data-pct="${i}" style="min-width:52px;text-align:right">${pctTxt(rateOf(x[0]),x[1])}</span></span></div>`).join("");
   ratesHint();
 }
@@ -1232,6 +1241,16 @@ function ratesHint(){ document.querySelectorAll("[data-pct]").forEach(el=>{ cons
   const m=+$("spM").value||0, g=n=>+(document.querySelector(`[data-rate="${n}"]`)?.value||0);
   $("ratesHint").innerHTML = [[0,"Курсова"],[1,"Диплом"],[2,"Магістерська"]].map(([n,t])=>{ const p=SVC[n][1], e=g(n), mk=p*m/100, tx=p*0.06; return `${t} ${fmt(p)}: виконавцю ${fmt(e)}, маркетинг ${fmt(mk)}, податки ~${fmt(tx)} → <b>тобі ~${fmt(p-e-mk-tx)}</b> (сама — ~${fmt(p-mk-tx)})`; }).join("<br>"); }
 document.addEventListener("input",e=>{ if(e.target.matches("[data-rate],#spM")) ratesHint(); });
+function renderMono(){ const el=$("monoSt"); if(!el) return;
+  el.innerHTML = MONO?.account ? `<p style="margin:0 0 10px"><b class="okc">✅ Підключено</b> · рахунок …${esc(MONO.iban_tail||"")} · з ${new Date(MONO.connected_at).toLocaleDateString("uk-UA")}</p><button class="btn ghost sm" type="button" id="monoBtn">Перепідключити</button>`
+    : `<p class="small" style="margin:0 0 10px">1) На api.monobank.ua активуй персональний токен. 2) Встав його в Supabase → Edge Functions → Secrets як <b>MONO_TOKEN</b>. 3) Натисни кнопку нижче.</p><button class="btn acc sm" type="button" id="monoBtn">Підключити monobank</button>`;
+  $("monoBtn").onclick = async ()=>{ if(!LIVE){ toast("У демо не працює"); return; } const b=$("monoBtn"); b.disabled=true; b.textContent="Підключаю…";
+    try{ const { data: { session } } = await sb.auth.getSession();
+      const r = await fetch(SUPABASE.url+"/functions/v1/zalik-bot?api=mono_setup",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:"{}"}).then(x=>x.json());
+      if(r?.ok){ MONO = { account:"ok", iban_tail:r.iban_tail, connected_at:new Date().toISOString() }; toast("✅ monobank підключено — оплати підтверджуватимуться самі"); renderMono(); }
+      else { toast(r?.error || "Не вдалося підключити"); b.disabled=false; b.textContent = MONO?.account ? "Перепідключити" : "Підключити monobank"; }
+    }catch(e){ toast("Немає зв'язку з ботом"); b.disabled=false; } };
+}
 $("aiChatOn").onchange = async e=>{ const on = e.target.checked;
   if(LIVE){ const { error } = await sb.from("settings").upsert({ key:"ai_chat", value:{ on } }); if(error){ toast("Не збережено: "+error.message); e.target.checked = !on; return; } }
   AI_CHAT = on; toast(on ? "🤖 ШІ знову відповідає клієнтам" : "ШІ-відповіді вимкнено — усі чати ведуть менеджери"); renderChats(); };

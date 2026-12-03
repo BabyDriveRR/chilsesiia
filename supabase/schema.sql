@@ -707,3 +707,19 @@ drop trigger if exists orders_defense_set on public.orders;
 create trigger orders_defense_set before insert or update of defense on public.orders
   for each row execute function private.orders_defense_set();
 update public.orders set defense_set_at = created_at where defense_set_at is null;
+
+-- ===== monobank: журнал вхідних платежів (кожна операція обробляється один раз) =====
+create table if not exists public.mono_payments (
+  id text primary key,
+  amount integer not null,
+  text text,
+  payer text,
+  at timestamptz not null default now(),
+  order_id uuid references public.orders(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+alter table public.mono_payments enable row level security;
+drop policy if exists mono_owner_read on public.mono_payments;
+create policy mono_owner_read on public.mono_payments for select to authenticated using (public.is_owner());
+grant select on public.mono_payments to authenticated;
+grant all on public.mono_payments to service_role;

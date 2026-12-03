@@ -1057,6 +1057,86 @@ async function aiResumeApi(req: Request): Promise<Response> {
   const done = await aiReply(id, last);
   return jres({ ok: true, replied: done });
 }
+
+// ---------- monobank: автоматичне підтвердження оплат (секрет MONO_TOKEN — персональний токен api.monobank.ua) ----------
+const MONO = "https://api.monobank.ua";
+async function monoKey() {
+  const t = env("MONO_TOKEN"); if (!t) return "";
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("chs-mono:" + t));
+  return [...new Uint8Array(h)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const orderNoIn = (text: string) => text.match(/(?:№|#|\bN\s?|замовлен\S*\s*№?|заявк\S*\s*№?)\s*(\d{5,8})\b/i)?.[1] || null;
+async function monoHook(req: Request, u: URL): Promise<Response> {
+  const k = await monoKey();
+  if (!k || u.searchParams.get("k") !== k) return new Response("forbidden", { status: 403 });
+  if (req.method === "GET") return new Response("ok"); // monobank перевіряє адресу GET-запитом
+  const ev = await req.json().catch(() => ({}));
+  if (ev?.type !== "StatementItem") return jres({ ok: true });
+  const it = ev.data?.statementItem || {}, acc = String(ev.data?.account || "");
+  const st = await db(`settings?key=eq.mono&select=value`);
+  const mcfg = (st.ok && st.data?.[0]?.value) || {};
+  if (mcfg.account && acc !== mcfg.account) return jres({ ok: true }); // інший рахунок (особиста картка) — ігноруємо
+  const amount = Math.round((+it.amount || 0) / 100);
+  if (amount <= 0 || (it.currencyCode && +it.currencyCode !== 980)) return jres({ ok: true }); // лише вхідні гривневі
+  const text = [it.description, it.comment].filter(Boolean).join(" ").slice(0, 500);
+  const payer = String(it.counterName || it.description || "").slice(0, 120);
+  // захист від повторів: кожна операція обробляється один раз
+  const ins = await db("mono_payments", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ id: String(it.id || crypto.randomUUID()), amount, text, payer, at: it.time ? new Date(it.time * 1000).toISOString() : new Date().toISOString() }) });
+  if (!ins.ok) return jres({ ok: true });
+  let o: any = null;
+  const no = orderNoIn(text);
+  const cols = "id,no,name,total,paid1,paid2,archived";
+  if (no) { const r = await db(`orders?no=eq.${no}&select=${cols}`); o = r.ok && r.data?.[0]; }
+  if (!o && /\d{5,8}/.test(text)) { // номер без «№» — шукаємо серед неоплачених заявок
+    const r = await db(`orders?archived=eq.false&select=${cols}&order=created_at.desc&limit=200`);
+    o = ((r.ok && r.data) || []).find((x: any) => new RegExp(`\\b${x.no}\\b`).test(text) && (x.total || 0) > (x.paid1 || 0) + (x.paid2 || 0)) || null;
+  }
+  const c = cfg();
+  const link = (id: string) => c.site ? [[{ text: "Відкрити заявку", url: `${c.site}/admin.html#o=${id}` }]] as Kb : undefined;
+  const today = new Date().toISOString().slice(0, 10);
+  let msg = "";
+  if (!o) msg = `💰 <b>Надійшло ${fmt(amount)}</b>${payer ? ` від ${esc(payer)}` : ""}\n\nНе знайшла номер замовлення в призначенні: «${esc(text || "—")}». Познач оплату вручну в потрібній заявці.`;
+  else {
+    const patch: Record<string, unknown> = {}; let part = "";
+    if (!((o.paid1 || 0) > 0)) { patch.paid1 = amount; patch.paid1_at = today; part = amount >= (o.total || 0) && o.total ? "уся сума" : "передоплата"; }
+    else if (!((o.paid2 || 0) > 0)) { patch.paid2 = amount; patch.paid2_at = today; part = "друга частина"; }
+    if (Object.keys(patch).length) {
+      await db(`orders?id=eq.${o.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(patch) });
+      await db(`mono_payments?id=eq.${encodeURIComponent(String(it.id))}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ order_id: o.id }) });
+      const paidNow = (o.paid1 || 0) + (o.paid2 || 0) + amount, rest = Math.max(0, (o.total || 0) - paidNow);
+      const exp = part === "друга частина" ? Math.max(0, (o.total || 0) - (o.paid1 || 0)) : Math.round((o.total || 0) / 2);
+      msg = `💰 <b>Оплата ${fmt(amount)} за №${esc(o.no)} надійшла</b> — позначено автоматично (${part}).\n👤 ${esc(o.name || "")}${payer ? ` · платник: ${esc(payer)}` : ""}${rest > 0 ? `\nЗалишок: ${fmt(rest)}` : "\n✅ Заявку оплачено повністю"}${part !== "уся сума" && exp && Math.abs(amount - exp) > 1 ? `\n⚠️ Очікувалось ${fmt(exp)} — перевір суму.` : ""}`;
+    } else msg = `💰 <b>Надійшло ${fmt(amount)} за №${esc(o.no)}</b>, але обидві частини вже позначені оплаченими. Перевір — можливо, це переплата або помилка.`;
+  }
+  for (const ch of await adminChats()) await send(ch, msg, o ? link(o.id) : undefined);
+  return jres({ ok: true });
+}
+async function monoSetupApi(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (req.method !== "POST") return jres({ error: "method" }, 405);
+  const c = cfg();
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const who = token ? await fetch(`${c.sbUrl}/auth/v1/user`, { headers: { apikey: c.sbKey, Authorization: `Bearer ${token}` } }).then((r) => r.ok ? r.json() : null).catch(() => null) : null;
+  const email = String(who?.email || "").toLowerCase();
+  const own = email ? await db(`staff?email=eq.${encodeURIComponent(email)}&role=eq.owner&active=eq.true&select=id`) : null;
+  if (!own?.ok || !own.data?.length) return jres({ error: "Лише власниця може підключати банк" }, 403);
+  const mt = env("MONO_TOKEN");
+  if (!mt) return jres({ error: "Немає секрету MONO_TOKEN у Supabase → Edge Functions → Secrets" });
+  const ci = await fetch(`${MONO}/personal/client-info`, { headers: { "X-Token": mt } }).catch(() => null);
+  if (!ci) return jres({ error: "monobank не відповідає, спробуй за хвилину" });
+  if (ci.status === 429) return jres({ error: "monobank дозволяє цей запит раз на хвилину — спробуй ще раз за 60 секунд" });
+  if (!ci.ok) return jres({ error: ci.status === 403 || ci.status === 401 ? "Токен monobank недійсний — створи новий і онови MONO_TOKEN" : "Помилка monobank (" + ci.status + ")" });
+  const info = await ci.json().catch(() => ({}));
+  const iban = (c.pay.iban || "").replace(/\s/g, "");
+  const accs: any[] = Array.isArray(info.accounts) ? info.accounts : [];
+  const acc = accs.find((a) => iban && a.iban === iban) || accs.find((a) => a.type === "fop" && a.currencyCode === 980);
+  if (!acc) return jres({ error: "Не знайшла гривневий рахунок ФОП з IBAN із секрету PAY_IBAN" });
+  const url = `${c.sbUrl}/functions/v1/${c.fn}?api=mono&k=${await monoKey()}`;
+  const wh = await fetch(`${MONO}/personal/webhook`, { method: "POST", headers: { "X-Token": mt, "Content-Type": "application/json" }, body: JSON.stringify({ webHookUrl: url }) }).catch(() => null);
+  if (!wh || !wh.ok) return jres({ error: "monobank не прийняв адресу для сповіщень (" + (wh?.status || "немає зв'язку") + ")" });
+  await db("settings", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ key: "mono", value: { account: acc.id, iban_tail: String(acc.iban || "").slice(-4), connected_at: new Date().toISOString() } }) });
+  return jres({ ok: true, iban_tail: String(acc.iban || "").slice(-4) });
+}
 async function userApi(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return jres({ error: "method" }, 405);
@@ -1104,6 +1184,8 @@ export async function handle(req: Request): Promise<Response> {
     if (u.searchParams.get("api") === "user") return await userApi(req);
     if (u.searchParams.get("api") === "ask") return await askApi(req);
     if (u.searchParams.get("api") === "ai") return await aiResumeApi(req);
+    if (u.searchParams.get("api") === "mono") return await monoHook(req, u);
+    if (u.searchParams.get("api") === "mono_setup") return await monoSetupApi(req);
     if (req.method === "GET") {
       if (c.hookSecret && u.searchParams.get("setup") === c.hookSecret) return Response.json(await setup());
       return new Response("Чілсесія бот працює ✅");

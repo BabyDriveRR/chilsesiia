@@ -1006,6 +1006,27 @@ ${kb}`;
   const answer = (j.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
   return jres({ answer: answer || "Не вдалося сформулювати відповідь." });
 }
+// Менеджер увімкнув ШІ в заявці → ШІ відповідає на останнє повідомлення клієнта, якщо воно без відповіді
+async function aiResumeApi(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (req.method !== "POST") return jres({ error: "method" }, 405);
+  const c = cfg();
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!token) return jres({ error: "Потрібно увійти" }, 401);
+  const who = await fetch(`${c.sbUrl}/auth/v1/user`, { headers: { apikey: c.sbKey, Authorization: `Bearer ${token}` } }).then((r) => r.ok ? r.json() : null).catch(() => null);
+  const email = String(who?.email || "").toLowerCase();
+  const st = email ? await db(`staff?email=eq.${encodeURIComponent(email)}&role=in.(owner,manager)&active=eq.true&select=id`) : null;
+  if (!st?.ok || !st.data?.length) return jres({ error: "Лише для власниці й менеджерів" }, 403);
+  const body = await req.json().catch(() => ({}));
+  const id = String(body.order_id || "");
+  if (!UUID.test(id)) return jres({ error: "order" }, 400);
+  if (!(await aiEnabled())) return jres({ ok: false, reason: "off" });
+  const lm = await db(`messages?order_id=eq.${id}&select=id,sender,body,files,created_at&order=created_at.desc&limit=1`);
+  const last = lm.ok && lm.data?.[0];
+  if (!last || last.sender !== "client") return jres({ ok: true, replied: false });
+  const done = await aiReply(id, last);
+  return jres({ ok: true, replied: done });
+}
 async function userApi(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return jres({ error: "method" }, 405);
@@ -1052,6 +1073,7 @@ export async function handle(req: Request): Promise<Response> {
   try {
     if (u.searchParams.get("api") === "user") return await userApi(req);
     if (u.searchParams.get("api") === "ask") return await askApi(req);
+    if (u.searchParams.get("api") === "ai") return await aiResumeApi(req);
     if (req.method === "GET") {
       if (c.hookSecret && u.searchParams.get("setup") === c.hookSecret) return Response.json(await setup());
       return new Response("Чілсесія бот працює ✅");

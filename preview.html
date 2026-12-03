@@ -949,7 +949,7 @@ $("cart").addEventListener("click",e=>{
 });
 $("cart").addEventListener("change",e=>{ const i=e.target.closest("input[data-id]"); if(i){ cart[i.dataset.id]=Math.min(300,Math.max(byId[i.dataset.id].min||1,parseInt(i.value)||1)); saveCart(); } });
 $("addBtn").addEventListener("click",()=>{ const id=$("addSel").value; if(id){ cart[id]=qOf(byId[id], byId[id].u==="page"&&+$("pages").value ? Math.min(500,+$("pages").value) : (byId[id].min||DEF[byId[id].u])); saveCart(); renderServices(); } });
-["date","ref"].forEach(id=>$(id).addEventListener("input",renderCart));
+["date","ref"].forEach(id=>{ $(id).addEventListener("input",renderCart); $(id).addEventListener("change",renderCart); });
 document.querySelectorAll("#lvl button").forEach(b=>b.addEventListener("click",()=>{ document.querySelectorAll("#lvl button").forEach(x=>x.setAttribute("aria-pressed",x===b)); syncArea(); renderCart(); }));
 $("area").innerHTML = AREAS.map(a=>`<option value="${a[0]}">${esc(a[1])}${a[2]!==1?" ("+mulTxt(a[2])+")":""}</option>`).join("");
 $("area").value = store.get("area","hum");

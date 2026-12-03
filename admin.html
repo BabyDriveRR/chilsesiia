@@ -782,7 +782,7 @@ const HELP = [
   ["Команда, рейтинг, доступ", "«Команда» — рейтинг і хто що веде. Додати людину чи дати вхід — Налаштування → Команда (лише власниця). Telegram члена команди прив'язується посиланням із його картки."],
   ["Автоматичні нагадування", "Щодня о 9:00 бот сам: нагадує виконавцю про здачу за 3 дні, за 1 день і в день дедлайну; пише власниці й менеджеру «Ранкове зведення» — прострочені роботи й хто ще не сплатив 2-гу частину; через 2 дні після того, як заявка пройшла етап «Погодження з керівником» (клієнт надіслав погоджений зміст/вступ з методами), нагадує клієнту про другу частину оплати — один раз, у бот або на пошту."],
   ["Відгуки", "Коли заявка переходить на етап «Готово до захисту», клієнт отримує прохання оцінити 1–5 (у бот або листом із посиланням у кабінет), може написати відгук і дозволити показ на сайті. Меню «Відгуки»: середня оцінка, усі відгуки, галочка «Показувати на сайті» (лише для тих, хто дозволив). Показані відгуки з'являються на головній сторінці сайту."],
-  ["Як змінити дані заявки", "Відкрий заявку → розділ «Про роботу» → «✏️ Змінити дані». Можна змінити ім'я й контакт клієнта, предмет, напрям, тему, обсяг, дату захисту, унікальність, послуги, суму й коментар. Сума сама не перераховується, поки не зміниш послуги чи напрям або не натиснеш «Порахувати» — тож погоджену ціну випадково не зіб'єш. Якщо оплату автору не міняли вручну, вона оновиться разом із сумою. Клієнту нічого не надсилається — про зміни напиши йому в чат."],
+  ["Як змінити дані заявки", "Відкрий заявку → розділ «Про роботу» → «✏️ Змінити дані». Можна змінити ім'я й контакт клієнта, предмет, напрям, тему, обсяг, дату захисту, унікальність, послуги, суму й коментар. Сума сама не перераховується, поки не зміниш послуги, напрям чи дату захисту або не натиснеш «Порахувати». Якщо до захисту менше 7 днів — ціна ×1,2, менше 3 днів — ×1,5 (як на сайті й у боті; погодинні послуги без надбавки) — тож погоджену ціну випадково не зіб'єш. Якщо оплату автору не міняли вручну, вона оновиться разом із сумою. Клієнту нічого не надсилається — про зміни напиши йому в чат."],
   ["ШІ відповідає клієнтам у чаті", "У чатах заявок (кабінет на сайті й Telegram) клієнту спершу відповідає 🤖 ШІ-помічник: пояснює етапи, оплату, терміни й формат роботи за цією довідкою, уточнює та сам записує в заявку тему, обсяг, дату захисту, базу дослідження й вимоги (нотатки з позначкою 🤖 — у полі нотаток). Ціни називає лише «від» і каже, що остаточну суму підтвердить менеджер. Якщо питання поза довідкою, про знижку, повернення, скаргу чи нестандартне — ШІ кличе менеджера: тобі в Telegram приходить «🙋 Потрібна допомога менеджера», а в адмінці чат позначено 🙋 і він у фільтрі «Чекають відповіді». Клієнт теж може натиснути «Покликати менеджера». Щойно менеджер пише в чат — ШІ в цій заявці замовкає; повернути його можна кнопкою над чатом. Загальний вимикач — Налаштування → «ШІ відповідає клієнтам»."],
   ["Мої платежі й нагадування про оплату", "Фінанси → «Мої платежі»: домен, DNS nic.ua, ЄСВ, єдиний податок — з датою, сумою й посиланням, де оплатити. За 14, 7, 3, 1 день і в день оплати бот пише власнику в Telegram, а вгорі «Заявок» з'являється жовта плашка. Після оплати натисни «✓ Оплачено» — дата перенесеться на наступний період. Там само видно, скільки місця зайнято в Supabase (файли з 1 ГБ, база з 500 МБ); з 80% — попередження, час на тариф Pro (~25 $/міс). Бачить лише власник."],
   ["Звідки приходять клієнти", "На сайті й у боті клієнт обирає, звідки дізнався (Instagram, TikTok, Telegram, Google, друг, одногрупники/викладач, інше). У ручній заявці — поле «Звідки». Фінанси → «Звідки приходять клієнти»: скільки заявок, скільки оплатили й сума з кожного джерела — так видно, куди вкладати 15% на маркетинг."],
@@ -958,6 +958,15 @@ async function setAiMode(o, m){
   const patch = { ai_mode:m }; if(m!=="handoff") patch.ai_handoff_reason = null;
   if(LIVE){ const { error } = await sb.from("orders").update(patch).eq("id",o.id); if(error){ toast("Не збережено: "+error.message); return; } } else ls.set("orders",orders);
   Object.assign(o, patch); if($("aiBar")) $("aiBar").innerHTML = aiBarHtml(o); toast(m==="on"?"ШІ знову відповідає в цій заявці":"ШІ вимкнено — чат ведеш ти"); renderKpis(); renderList(); renderChats();
+  // якщо клієнт чекає відповіді — хай ШІ відповість одразу
+  if(m==="on" && LIVE && AI_CHAT && MSGS.length && MSGS[MSGS.length-1].sender==="client"){
+    toast("🤖 ШІ відповідає на останнє повідомлення клієнта…");
+    try{ const { data: { session } } = await sb.auth.getSession();
+      const r = await fetch(SUPABASE.url+"/functions/v1/zalik-bot?api=ai",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({ order_id:o.id })}).then(x=>x.json());
+      if(r?.replied){ const fresh = await MSG.list(o.id); if(openId===o.id){ MSGS = fresh; drawChat(); } const { data } = await sb.from("orders").select("ai_mode,ai_handoff_reason,topic,pages,subject,defense,notes").eq("id",o.id).maybeSingle(); if(data){ Object.assign(o,data); if($("aiBar")) $("aiBar").innerHTML = aiBarHtml(o); } toast(o.ai_mode==="handoff" ? "🙋 ШІ вирішив, що тут потрібен менеджер" : "🤖 ШІ відповів клієнту"); renderList(); renderChats(); }
+      else toast("ШІ не зміг відповісти — напиши клієнту сам(а)");
+    }catch(e){ toast("ШІ недоступний — напиши клієнту сам(а)"); }
+  }
 }
 document.addEventListener("click",e=>{ const b=e.target.closest("#aiBar [data-ai]"); if(!b) return; const o=orders.find(x=>x.id===openId); if(o) setAiMode(o, b.dataset.ai); });
 function chatSecHtml(o){
@@ -1276,6 +1285,7 @@ function openNewOrder(E){
         <div><label for="noTotal">Сума, ₴</label><input id="noTotal" type="number" min="0" step="10" value="0"></div>
         <button class="btn ghost sm" type="button" id="noCalc" style="min-height:44px">Порахувати</button>
       </div>
+      <p class="small" id="noUrg" style="margin-top:6px;color:var(--warn,#e8a400);font-weight:700"></p>
       <p class="small" style="margin-top:6px">Супровід курсової, дипломної чи магістерської включає редагування, статистику й перевірку — вони рахуються як «входить». Суму можна змінити вручну.</p></div>
     <div class="sec"><h3>Коментар</h3><textarea id="noMsg" rows="3" maxlength="4000" placeholder="Що вже є, вимоги, домовленості…"></textarea></div>
     <div class="sec" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn acc" type="submit" id="noSave">${E?"Зберегти зміни":"Створити заявку"}</button>${E?`<button class="btn ghost" type="button" id="noCancel">Скасувати</button>`:""}</div>
@@ -1292,11 +1302,15 @@ function openNewOrder(E){
   const items = () => { const pkg = [...document.querySelectorAll("[data-svc]:checked")].some(c=>PKG_RE.test(SVC[+c.dataset.svc][0]));
     return [...document.querySelectorAll("[data-svc]:checked")].map(c=>{ const i=+c.dataset.svc, x=SVC[i], q=x[2]==="fix"?1:Math.max(x[4]||1,+(document.querySelector(`[data-q="${i}"]`)?.value)||1);
       return { t:x[0], q, u:x[2], p: pkg && INCL_RE.test(x[0]) ? 0 : x[1] }; }); };
-  const calc = () => { const am = $("noLevel").value==="Школяр" ? 1 : (AREAS.find(a=>a[0]===$("noArea").value)?.[2]||1);
-    $("noTotal").value = Math.round(items().reduce((s,i)=>s+i.p*(i.u==="fix"?1:i.q),0)*am/10)*10; };
+  // терміновість як на сайті й у боті: до захисту менше 7 днів ×1,2, менше 3 днів ×1,5 (крім погодинних послуг)
+  const urg = () => { const v=$("noDefense").value; if(!v) return 1; const d=Math.round((new Date(v)-today())/864e5); return d<3 ? 1.5 : d<7 ? 1.2 : 1; };
+  const calc = () => { const am = $("noLevel").value==="Школяр" ? 1 : (AREAS.find(a=>a[0]===$("noArea").value)?.[2]||1), k = urg();
+    $("noTotal").value = Math.round(items().reduce((s,i)=>s+i.p*(i.u==="fix"?1:i.q)*(i.u==="hr"?1:k),0)*am/10)*10;
+    $("noUrg").textContent = k>1 ? `Терміновість ×${String(k).replace(".",",")} — до захисту менше ${k===1.5?3:7} днів` : ""; };
   let touched = !E; // під час редагування сума не перераховується сама, поки не зміниш послуги чи натиснеш «Порахувати»
   const autoCalc = ()=>{ if(touched) calc(); };
   $("noArea").onchange = ()=>{ touched=true; calc(); }; $("noLevel").onchange = ()=>{ touched=true; calc(); };
+  $("noDefense").addEventListener("change", ()=>{ touched=true; calc(); }); $("noDefense").addEventListener("input", ()=>{ touched=true; calc(); });
   $("noCalc").onclick = calc;
   $("noSvc").addEventListener("change", e=>{ if(e.target.matches("[data-svc],[data-q]")){ touched=true; calc(); } });
   $("noPages").oninput = ()=>{ const n=+$("noPages").value; if(n) document.querySelectorAll("[data-q]").forEach(q=>{ if(SVC[+q.dataset.q][2]==="page") q.value=Math.max(n,SVC[+q.dataset.q][4]||0); }); autoCalc(); };

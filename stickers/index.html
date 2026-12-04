@@ -48,6 +48,12 @@ button:focus-visible,.btn:focus-visible{outline:3px solid var(--acc);outline-off
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 .small{font-size:13px;color:var(--mut)}
+.hlbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 14px}
+.sw{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1px var(--line)}
+.sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+.hlbar input[type=color]{width:44px;height:44px;border:0;background:none;padding:0;cursor:pointer}
+.hl .pv{background:transparent!important;padding:6px}
+.hl canvas{width:100%;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 3px var(--line)}
 </style>
 </head>
 <body>
@@ -75,6 +81,20 @@ button:focus-visible,.btn:focus-visible{outline:3px solid var(--acc);outline-off
   </div>
 
   <div id="secs"></div>
+
+  <h2>Обкладинки для «Актуального»</h2>
+  <p class="small" style="max-width:68ch">Обери колір — обкладинки перемалюються. Розмір 1080×1920 (як сторіс), бобер по центру, тож Instagram сам вріже рівне коло. Instagram: утримуй «Актуальне» → «Редагувати актуальне» → «Редагувати обкладинку».</p>
+  <div class="hlbar" role="group" aria-label="Колір фону обкладинок" id="hlColors"></div>
+  <div class="hlbar">
+    <span class="small" style="font-weight:700">Коло:</span>
+    <div class="seg" role="group" aria-label="Коло під бобром">
+      <button type="button" data-hcirc="white" aria-pressed="true">Біле</button>
+      <button type="button" data-hcirc="cream" aria-pressed="false">Кремове</button>
+      <button type="button" data-hcirc="none" aria-pressed="false">Без кола</button>
+    </div>
+    <button class="pri" id="hlAll" type="button">Завантажити всі обкладинки (ZIP)</button>
+  </div>
+  <div class="grid hl" id="hlGrid"></div>
 
   <h2>Як використовувати</h2>
   <div class="tips">
@@ -123,6 +143,49 @@ document.getElementById('all').addEventListener('click', async e => {
   catch(_) { toast('Не вдалося зібрати архів'); }
   btn.disabled = false; btn.textContent = 'Завантажити всі (ZIP)';
 });
+
+/* ---------- Обкладинки для «Актуального» ---------- */
+const HL = [["capy-laptop.png","Послуги"],["capy-stats.png","Ціни"],["capy-confetti.png","Акції"],["capy-heart.png","Відгуки"],["capy-check.png","Як замовити"],["capy-coffee.png","Оплата"],["capy-deadline.png","Терміново"],["capy-diploma.png","Дипломні"],["capy-wave.png","Про нас"],["capy-hottub.png","Чіл"],["capy-thumbs.png","Результати"],["capy-sleep.png","Лайфхаки"]];
+const HC = [["#8a6cff","Фіолетовий"],["#a6e22e","Лайм"],["#ff5c5c","Червоний"],["#d3863f","Капібара"],["#141416","Темний"],["#ff8fc7","Рожевий"],["#5cb8ff","Блакитний"],["#ffd23f","Жовтий"],["#2bb673","Зелений"],["#f4f6ef","Світлий"]];
+let hlColor = "#8a6cff", hlCirc = "white";
+const hlImgs = {};
+const hlImg = f => hlImgs[f] || (hlImgs[f] = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = "s/" + f; }));
+const mix = (hex, t) => { const n = parseInt(hex.slice(1), 16), c = [n>>16, n>>8&255, n&255].map(v => Math.round(v + (255 - v) * t)); return `rgb(${c})`; };
+async function hlDraw(cv, f){
+  const W = 1080, H = 1920, x = cv.getContext("2d"); cv.width = W; cv.height = H;
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, hlColor); g.addColorStop(1, mix(hlColor, .3)); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const cx = W/2, cy = H/2, r = 430;
+  if (hlCirc !== "none") { x.save(); x.shadowColor = "rgba(40,20,90,.35)"; x.shadowBlur = 48; x.shadowOffsetY = 18;
+    x.fillStyle = hlCirc === "cream" ? "#fff6e6" : "#ffffff"; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI*2); x.fill(); x.restore(); }
+  const im = await hlImg(f), k = 720 / Math.max(im.width, im.height), w = im.width*k, h = im.height*k;
+  x.drawImage(im, cx - w/2, cy - h/2 + 10, w, h);
+}
+function hlPreview(big, small){ const x = small.getContext("2d"); small.width = small.height = 360; x.drawImage(big, 0, 420, 1080, 1080, 0, 0, 360, 360); }
+async function hlRender(){
+  const grid = document.getElementById("hlGrid");
+  grid.innerHTML = HL.map(([f, n], i) => `<div class="st"><div class="pv"><canvas data-hl="${i}" role="img" aria-label="Обкладинка: ${esc(n)}"></canvas></div><div class="nm">${esc(n)}</div><div class="acts"><button class="sec" type="button" data-hldl="${i}">Зберегти</button></div></div>`).join("");
+  for (const [i, [f]] of HL.entries()) { const big = document.createElement("canvas"); try { await hlDraw(big, f); hlPreview(big, grid.querySelector(`[data-hl="${i}"]`)); } catch(_){} }
+}
+const hlBlob = async i => { const c = document.createElement("canvas"); await hlDraw(c, HL[i][0]); return await new Promise(ok => c.toBlob(ok, "image/png")); };
+const hlName = i => `chilsesiia-aktualne-${String(i+1).padStart(2,"0")}-${HL[i][1].toLowerCase().replace(/\s+/g,"-")}.png`;
+const hlCol = document.getElementById("hlColors");
+hlCol.innerHTML = HC.map(([c, n]) => `<button type="button" class="sw" data-hc="${c}" aria-label="${n}" title="${n}" aria-pressed="${c===hlColor}" style="background:${c}"></button>`).join("") + `<input type="color" id="hcCustom" value="${hlColor}" aria-label="Свій колір" title="Свій колір">`;
+const setHc = c => { hlColor = c; hlCol.querySelectorAll("[data-hc]").forEach(b => b.setAttribute("aria-pressed", b.dataset.hc === c ? "true" : "false")); hlRender(); };
+hlCol.addEventListener("click", e => { const b = e.target.closest("[data-hc]"); if (b) setHc(b.dataset.hc); });
+document.getElementById("hcCustom").addEventListener("change", e => setHc(e.target.value));
+document.querySelectorAll("[data-hcirc]").forEach(b => b.addEventListener("click", () => { hlCirc = b.dataset.hcirc;
+  document.querySelectorAll("[data-hcirc]").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false")); hlRender(); }));
+document.addEventListener("click", async e => { const d = e.target.closest("[data-hldl]"); if (!d) return; const i = +d.dataset.hldl;
+  try { saveBlob(await hlBlob(i), hlName(i)); toast("Збережено: " + HL[i][1]); } catch(_) { toast("Не вдалося зберегти"); } });
+document.getElementById("hlAll").addEventListener("click", async e => {
+  if (!window.JSZip) { toast("Архіватор ще вантажиться, спробуй за секунду"); return; }
+  const btn = e.currentTarget; btn.disabled = true; btn.textContent = "Малюю обкладинки…";
+  try { const z = new JSZip(); for (let i = 0; i < HL.length; i++) z.file(hlName(i), await hlBlob(i));
+    saveBlob(await z.generateAsync({ type: "blob" }), "chilsesiia-aktualne.zip"); toast("Архів збережено"); }
+  catch(_) { toast("Не вдалося зібрати архів"); }
+  btn.disabled = false; btn.textContent = "Завантажити всі обкладинки (ZIP)";
+});
+hlRender();
 }
 </script>
 <script src="jszip.min.js"></script>

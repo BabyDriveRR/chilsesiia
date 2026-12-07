@@ -345,6 +345,12 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
         <select id="qSel" aria-label="Квартал" style="width:auto"></select>
       </div>
       <div class="kpis" id="finK"></div>
+      <div class="panel" data-roles="owner" style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">📈 Відвідування сайту</h3>
+          <select id="visDays" aria-label="Період" style="width:auto"><option value="1">Сьогодні</option><option value="7" selected>7 днів</option><option value="30">30 днів</option><option value="90">90 днів</option></select></div>
+        <div id="visBox" class="small" style="margin-top:10px">—</div>
+        <p class="small" style="margin-top:10px">Рахуємо без cookie: один «візит» — одна вкладка браузера. Твої власні заходи не рахуються, якщо один раз відкриєш <a href="https://chilsesiia.com.ua/?me=1" target="_blank" rel="noopener">це посилання</a> на кожному своєму пристрої й браузері. Порада: у профілі Instagram став посилання <b>chilsesiia.com.ua/?utm_source=instagram</b>, у TikTok — <b>?utm_source=tiktok</b>, так джерело визначиться точно.</p>
+      </div>
       <div class="panel" style="margin-bottom:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">💳 Мої платежі</h3><button class="btn ghost sm" type="button" id="billAdd">+ Додати платіж</button></div>
         <div id="billForm" hidden style="margin-top:12px"></div>
@@ -901,6 +907,22 @@ const mb = b => (b/1024**2).toLocaleString("uk-UA",{maximumFractionDigits:b<10*1
 function demoBills(){ return ls.get("bills",null) || [
   {id:"b1",title:"Домен chilsesiia.com.ua",amount:713,due:"2027-12-01",period:"year",url:"https://nic.ua/uk/my/domains",note:"Продовження в nic.ua."},
   {id:"b2",title:"ЄСВ за квартал",amount:5707.02,due:iso(new Date(Date.now()+5*864e5)),period:"quarter",url:"https://cabinet.tax.gov.ua",note:""}]; }
+const VIS_SRC = { instagram:"📸 Instagram", tiktok:"🎵 TikTok", google:"🔎 Google", telegram:"✈️ Telegram", facebook:"Facebook", youtube:"▶️ YouTube", "напряму":"🔗 Напряму (вписали адресу, закладка, месенджер)" };
+const VIS_PAGE = { home:"Головна", services:"Послуги", order:"Замовити", status:"Кабінет", resources:"Корисне" };
+async function loadVisits(){ const el = $("visBox"); if(!el || ME.role!=="owner") return;
+  const { data:v, error } = await sb.rpc("visit_stats", { p_days: +$("visDays").value }); if(error){ el.textContent = "Не вдалося завантажити"; return; }
+  const n = v.visits||0, pct = x => n ? Math.round(x*100/n)+"%" : "—";
+  const bars = (obj, names) => { const e = Object.entries(obj||{}).sort((a,b)=>b[1]-a[1]); const mx = Math.max(1,...e.map(x=>x[1]));
+    return e.length ? e.map(([k,c])=>`<div style="display:grid;grid-template-columns:minmax(110px,1fr) 2fr 48px;gap:8px;align-items:center;margin:4px 0"><span>${esc(names[k]||k)}</span><span style="height:10px;border-radius:6px;background:var(--acc);width:${Math.max(4,c*100/mx)}%"></span><b style="text-align:right">${c}</b></div>`).join("") : "<span class='small'>ще немає даних</span>"; };
+  const days = (v.days||[]).map(([d,c])=>`<span title="${d}: ${c}" style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;font-size:11px"><span style="width:18px;height:${8+Math.round(c*52/Math.max(1,...v.days.map(x=>x[1])))}px;background:var(--acc);border-radius:4px"></span>${d.slice(0,2)}</span>`).join("");
+  el.innerHTML = `<div class="kpis" style="margin:0 0 12px">
+      <div class="kpi"><span class="small">Візитів</span><b>${n}</b></div>
+      <div class="kpi"><span class="small">Додали послугу</span><b>${v.cart||0}</b><span class="small">${pct(v.cart||0)}</span></div>
+      <div class="kpi"><span class="small">Надіслали заявку</span><b>${v.submit||0}</b><span class="small">${pct(v.submit||0)}</span></div></div>
+    ${days?`<div style="display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px">${days}</div>`:""}
+    <b>Звідки прийшли</b>${bars(v.src, VIS_SRC)}
+    <b style="display:block;margin-top:10px">Куди заходили</b>${bars(v.page, VIS_PAGE)}
+    <b style="display:block;margin-top:10px">Пристрої</b>${bars(v.dev, { mobile:"📱 Телефон", desktop:"💻 Компʼютер" })}`; }
 async function loadBills(){
   if(!isOwner()) return;
   if(!LIVE){ BILLS = demoBills(); USAGE = {files: 37*1024**2, db: 12*1024**2}; return; }
@@ -1245,6 +1267,7 @@ function renderFinance(){ renderSources();
   $("bars").innerHTML = months.map((d,i)=>`<div><span class="mut">${d.toLocaleDateString("uk-UA",{month:"short"})}</span><i style="width:${Math.round(sums[i]/max*100)}%"></i><b>${fmt(sums[i])}</b></div>`).join("");
 }
 $("qSel").addEventListener("change",renderFinance);
+$("visDays").addEventListener("change",loadVisits);
 const csvCell = v => `"${String(v??"").replace(/"/g,'""')}"`;
 $("csvQ").onclick = ()=>{ const [y,q]=$("qSel").value.split("-").map(Number); const rows=payments().filter(p=>{const d=new Date(p.date);return d.getFullYear()===y&&Math.floor(d.getMonth()/3)+1===q;}); copy(["Дата;Номер;Клієнт;Платіж;Сума",...rows.map(p=>[dmy(p.date),p.no,p.name,p.kind,p.amount].map(csvCell).join(";"))].join("\n")); };
 $("csvAll").onclick = ()=> copy(["Номер;Створено;Статус;Ім'я;Контакт;Рівень;Предмет;Тема;Захист;Послуги;Вартість;Сплачено;Дослідження;База;Нотатки",...orders.map(o=>[o.no,dmy(o.created_at),STAGES[o.status],o.name,o.contact,o.level,o.subject,o.topic,dmy(o.defense),itemsText(o),o.total,paid(o),o.research,o.research_base,o.notes].map(csvCell).join(";"))].join("\n"));
@@ -1483,7 +1506,7 @@ async function showApp(){
   $("whoName").innerHTML = `<span>${esc(ME.name)}</span> <span class="mut" style="font-weight:600">(${ROLE_NAME[ME.role]})</span>` + (LIVE?"":`<div class="small mut" style="font-weight:500">демо</div>`);
   $("logout").hidden = !LIVE;
   applyRole();
-  if(ME.role==="executor") await DB.loadJobs(); else { await DB.load(); quarterOptions(); await loadReviews(); await loadBills(); }
+  if(ME.role==="executor") await DB.loadJobs(); else { await DB.load(); quarterOptions(); await loadReviews(); await loadBills(); loadVisits(); }
   refreshAll(); route();
   const hm = location.hash.match(/^#o=([0-9a-f-]{36})$/i); if(hm && orders.some(o=>o.id===hm[1])){ history.replaceState(null,"","#orders"); route(); openOrder(hm[1]); }
   if(LIVE && ME.role!=="executor") sb.channel("chat-msgs").on("postgres_changes",{ event:"INSERT", schema:"public", table:"messages" }, p=>onNewMsg(p.new)).subscribe();

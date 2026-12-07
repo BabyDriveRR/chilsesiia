@@ -876,6 +876,22 @@ const plural = (n,a,b,c) => { const m=n%10,h=n%100; return m===1&&h!==11?a:(m>=2
 
 /* ---------- Роутинг за #хешем ---------- */
 const VIEWS = ["home","services","order","status","resources"];
+/* ---------- Лічильник відвідувань: без cookie, лише випадковий id вкладки ---------- */
+const TRK = (()=>{
+  try{ if(new URLSearchParams(location.search).get("me")==="1") localStorage.setItem("chs_me","1"); }catch(_){}
+  let me=false, sid=null, sent={};
+  try{ me = localStorage.getItem("chs_me")==="1"; sid = sessionStorage.getItem("chs_sid"); if(!sid){ sid = Math.random().toString(36).slice(2,12).replace(/[^a-z0-9]/g,"") || "x"+Date.now().toString(36); sessionStorage.setItem("chs_sid", sid); } sent = JSON.parse(sessionStorage.getItem("chs_sent")||"{}"); }catch(_){ sid = Math.random().toString(36).slice(2,12); }
+  const src = (()=>{ const q = new URLSearchParams(location.search), u = (q.get("utm_source")||"").toLowerCase().slice(0,30); if(u) return u;
+    const r = (document.referrer||"").toLowerCase(); if(!r || r.includes(location.host)) return null;
+    for(const [k,n] of [["instagram","instagram"],["tiktok","tiktok"],["google","google"],["t.me","telegram"],["telegram","telegram"],["facebook","facebook"],["youtube","youtube"],["bing","bing"],["duckduckgo","duckduckgo"]]) if(r.includes(k)) return n;
+    try{ return new URL(r).hostname.replace(/^www\./,"").slice(0,30); }catch(_){ return "інше"; } })();
+  const dev = matchMedia("(max-width: 760px)").matches ? "mobile" : "desktop";
+  return (ev, page=null) => {
+    if(me || !SB_ON || location.hostname!=="chilsesiia.com.ua") return;
+    const key = ev+":"+(page||""); if(sent[key]) return; sent[key]=1; try{ sessionStorage.setItem("chs_sent", JSON.stringify(sent)); }catch(_){}
+    fetch(SUPABASE.url.replace(/\/$/,"")+"/rest/v1/visits",{method:"POST",keepalive:true,headers:{...sbHeaders(),Prefer:"return=minimal"},body:JSON.stringify({sid, ev, page, src: ev==="visit"?src:null, dev: ev==="visit"?dev:null})}).catch(()=>{});
+  };
+})();
 function route(){
   const h = location.hash.slice(1);
   let v = VIEWS.includes(h) ? h : "home";
@@ -883,6 +899,7 @@ function route(){
   document.querySelectorAll(".links a,.tabs a").forEach(a=>{ if(a.getAttribute("href")==="#"+v) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   window.scrollTo(0,0);
   if(v==="status"){ renderMine(); cabOpen(); }
+  TRK("visit"); TRK("page", v);
 }
 window.addEventListener("hashchange", route);
 
@@ -944,7 +961,7 @@ function renderServices(){
 $("svcGrid").addEventListener("click",e=>{
   const b = e.target.closest(".add"); if(!b) return;
   const id = b.dataset.id;
-  if(cart[id]) delete cart[id]; else { cart[id] = qOf(byId[id], byId[id].u==="page"&&+$("pages").value ? Math.min(500,+$("pages").value) : (byId[id].min||DEF[byId[id].u])); toast("Додано до замовлення"); }
+  if(cart[id]) delete cart[id]; else { cart[id] = qOf(byId[id], byId[id].u==="page"&&+$("pages").value ? Math.min(500,+$("pages").value) : (byId[id].min||DEF[byId[id].u])); toast("Додано до замовлення"); TRK("cart"); }
   saveCart(); renderServices();
 });
 document.querySelectorAll("#grp button").forEach(b=>b.addEventListener("click",()=>{
@@ -996,7 +1013,7 @@ $("cart").addEventListener("click",e=>{
   const q = e.target.closest("[data-q]"); if(q){ const id=q.dataset.id; cart[id]=Math.min(300,Math.max(byId[id].min||1,cart[id]+(q.dataset.q==="+"?1:-1))); saveCart(); }
 });
 $("cart").addEventListener("change",e=>{ const i=e.target.closest("input[data-id]"); if(i){ cart[i.dataset.id]=Math.min(300,Math.max(byId[i.dataset.id].min||1,parseInt(i.value)||1)); saveCart(); } });
-$("addBtn").addEventListener("click",()=>{ const id=$("addSel").value; if(id){ cart[id]=qOf(byId[id], byId[id].u==="page"&&+$("pages").value ? Math.min(500,+$("pages").value) : (byId[id].min||DEF[byId[id].u])); saveCart(); renderServices(); } });
+$("addBtn").addEventListener("click",()=>{ const id=$("addSel").value; if(id){ TRK("cart"); cart[id]=qOf(byId[id], byId[id].u==="page"&&+$("pages").value ? Math.min(500,+$("pages").value) : (byId[id].min||DEF[byId[id].u])); saveCart(); renderServices(); } });
 ["date","ref"].forEach(id=>{ $(id).addEventListener("input",renderCart); $(id).addEventListener("change",renderCart); });
 document.querySelectorAll("#lvl button").forEach(b=>b.addEventListener("click",()=>{ document.querySelectorAll("#lvl button").forEach(x=>x.setAttribute("aria-pressed",x===b)); syncArea(); renderCart(); }));
 $("area").innerHTML = AREAS.map(a=>`<option value="${a[0]}">${esc(a[1])}${a[2]!==1?" ("+mulTxt(a[2])+")":""}</option>`).join("");
@@ -1107,7 +1124,7 @@ $("f").addEventListener("submit", async e=>{
     contact_pref: cpref(), client_email: cpref()==="site" ? $("email").value.trim().toLowerCase() : null };
   const sentNo = await send(data, row);
   $("send").disabled = false; $("send").textContent = "Надіслати заявку";
-  if(sentNo) no = sentNo;
+  if(sentNo){ no = sentNo; TRK("submit"); }
   // сума після акції / промокоду — так, як її порахувала база
   let fin = { total, discount: promoKind || (refState.ok?"ref":null) };
   if(sentNo && SB_ON){ try{ const r = await fetch(SUPABASE.url.replace(/\/$/,"")+"/rest/v1/rpc/order_status",{method:"POST",headers:sbHeaders(),body:JSON.stringify({p_no:sentNo})}); const d = r.ok ? (await r.json())[0] : null; if(d) fin = { total:d.total, discount:d.discount }; }catch(_){} }

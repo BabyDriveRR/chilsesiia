@@ -383,6 +383,18 @@ html[data-mode=light] .ph{color:#b25e00!important}
 .stamp{display:grid;grid-template-columns:1fr;gap:2px;padding:9px 0;border-top:1px solid var(--line)}
 .stamp s{opacity:.75}.stamp span{font-size:14px}
 .wtips{margin:0;padding-left:18px}.wtips li{margin:6px 0}
+.hub{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.hubc{display:flex;flex-direction:column;gap:6px;background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:20px;text-decoration:none;transition:transform .15s,border-color .15s}
+.hubc:hover{transform:translateY(-2px);border-color:var(--acc)}.hubc .hi{font-size:30px}.hubc b{font-size:17px}.hubc span:last-child{color:var(--mut);font-size:14px}
+.subnav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.subnav a{border:1px solid var(--line);border-radius:999px;padding:7px 13px;font:700 13px Manrope,sans-serif;text-decoration:none;color:var(--mut)}
+.subnav a[aria-current=page]{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.dd{position:relative;display:inline-flex}
+.ddm{display:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);padding-top:8px;z-index:30;min-width:240px}
+.ddm::before{content:"";position:absolute;inset:8px 0 0;background:var(--s1);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.35);z-index:-1}
+.ddm a{display:block;padding:10px 16px;white-space:nowrap;text-decoration:none}.ddm a:first-child{margin-top:6px}.ddm a:last-child{margin-bottom:6px}
+.ddm a:hover{background:var(--tint)}
+.dd:hover .ddm,.dd:focus-within .ddm{display:block}
 </style>
 </head>
 <body>
@@ -390,7 +402,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
 <header><div class="wrap nav">
   <a class="logo" href="#home"><img data-stk="head" alt="">чілсесія</a>
   <nav class="links" aria-label="Розділи">
-    <a href="#home">Головна</a><a href="#services">Послуги</a><a href="#status">Кабінет</a><a href="#resources">Корисне</a>
+    <a href="#home">Головна</a><a href="#services">Послуги</a><a href="#status">Кабінет</a><span class="dd"><a href="#resources">Корисне ▾</a><span class="ddm" role="menu"><a href="#dstu">📚 Джерела за ДСТУ</a><a href="#para">✨ Перефразування</a><a href="#phrases">🗣 Наукові фрази</a><a href="/metodyky/">🧪 Методики</a><a href="#defense">🎓 Підготовка до захисту</a></span></span>
   </nav>
   <button class="themebtn" type="button" id="themeBtn" aria-label="Кольори сайту" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.6-1.3-.6-2.1 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg></button>
   <a class="btn acc sm cartbtn" href="#order">Замовлення<span class="badge cnt"></span></a>
@@ -664,15 +676,27 @@ html[data-mode=light] .ph{color:#b25e00!important}
 <!-- ============ КОРИСНЕ ============ -->
 <section data-view="resources"><div class="wrap band">
   <h2 class="h2stk"><img class="stk" data-stk="sleep" alt="">Корисне — безкоштовно</h2>
-  <p class="lead">Інструменти, які допоможуть написати й захистити роботу самому.</p>
-  <div class="res">
-    <div class="panel">
-      <h3>Чекліст готовності до захисту</h3>
-      <div class="prog"><div class="bar"><i id="clBar" style="width:0"></i></div><b id="clPct">0%</b></div>
-      <div class="cl" id="cl"></div>
-      <button class="btn ghost sm" type="button" id="clReset" style="margin-top:12px">Скинути</button>
-    </div>
-    <div>
+  <p class="lead">Інструменти, які допоможуть написати й захистити роботу самому. Обери, що потрібно:</p>
+  <div class="hub">
+    <a class="hubc" href="#dstu"><span class="hi">📚</span><b>Оформлення джерел за ДСТУ</b><span>Генератор посилань для списку літератури: книга, стаття, сайт.</span></a>
+    <a class="hubc" href="#para"><span class="hi">✨</span><b>Перефразування тексту</b><span>ШІ перепише абзац науковіше, простіше чи іншими словами.</span></a>
+    <a class="hubc" href="#phrases"><span class="hi">🗣</span><b>Наукові фрази</b><span>Словник зворотів для курсової й диплома + штампи, яких варто уникати.</span></a>
+    <a class="hubc" href="/metodyky/"><span class="hi">🧪</span><b>Психологічні методики</b><span>Українські адаптації з посиланням на повний текст методики.</span></a>
+    <a class="hubc" href="#defense"><span class="hi">🎓</span><b>Підготовка до захисту</b><span>Чекліст готовності, доповідь на 5–7 хвилин і питання комісії.</span></a>
+  </div>
+  <div style="margin-top:18px">
+      <div class="panel refpanel" style="background:radial-gradient(140% 160% at 100% 0%,var(--acc2) 0%,var(--acc) 40%,color-mix(in srgb,var(--acc) 55%,#000) 100%);color:var(--on-acc)"><img class="stk" data-stk="heart" alt="">
+        <h3>Приведи одногрупника — мінус 10% обом</h3>
+        <p style="color:inherit;opacity:.85;font-size:15px;margin-top:6px">Поділись своїм кодом. Коли друг вкаже його в першому замовленні, він отримає −10%, а ти — −10% на наступне замовлення, щойно друг оплатить.</p>
+        <div class="refbox"><b id="myCode">—</b><button class="cp" type="button" id="codeCopy">Копіювати</button></div>
+        <p class="small" id="myCodeHint" style="color:inherit;opacity:.85;margin-top:8px">Свій код отримаєш у <a href="#status" style="color:inherit;font-weight:800">Кабінеті</a> — увійди за поштою.</p>
+      </div>
+  </div>
+</div></section>
+<section data-view="dstu"><div class="wrap band">
+  <nav class="subnav" aria-label="Корисне"><a href="#resources">← Усе корисне</a><a href="#dstu">📚 Джерела за ДСТУ</a><a href="#para">✨ Перефразування</a><a href="#phrases">🗣 Наукові фрази</a><a href="/metodyky/">🧪 Методики</a><a href="#defense">🎓 Захист</a></nav>
+  <h2 class="h2stk">Оформлення джерел за ДСТУ 8302:2015</h2>
+  <p class="lead">Заповни поля — і отримай готове посилання для списку літератури.</p>
       <div class="panel">
         <h3>Генератор посилань за ДСТУ 8302:2015</h3>
         <div class="seg" id="refType" role="group" aria-label="Тип джерела" style="margin-bottom:14px;width:100%">
@@ -684,22 +708,11 @@ html[data-mode=light] .ph{color:#b25e00!important}
         <div class="out" id="refOut" aria-live="polite"></div>
         <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button class="btn sm" type="button" id="refCopy">Скопіювати</button><span class="small" style="align-self:center">Звір із вимогами своєї методички.</span></div>
       </div>
-      <div class="panel refpanel" style="background:radial-gradient(140% 160% at 100% 0%,var(--acc2) 0%,var(--acc) 40%,color-mix(in srgb,var(--acc) 55%,#000) 100%);color:var(--on-acc)"><img class="stk" data-stk="heart" alt="">
-        <h3>Приведи одногрупника — мінус 10% обом</h3>
-        <p style="color:inherit;opacity:.85;font-size:15px;margin-top:6px">Поділись своїм кодом. Коли друг вкаже його в першому замовленні, він отримає −10%, а ти — −10% на наступне замовлення, щойно друг оплатить.</p>
-        <div class="refbox"><b id="myCode">—</b><button class="cp" type="button" id="codeCopy">Копіювати</button></div>
-        <p class="small" id="myCodeHint" style="color:inherit;opacity:.85;margin-top:8px">Свій код отримаєш у <a href="#status" style="color:inherit;font-weight:800">Кабінеті</a> — увійди за поштою.</p>
-      </div>
-    </div>
-  </div>
-  <h2 style="margin-top:56px">Короткі поради</h2>
-  <div class="faq">
-    <details><summary>Типові вимоги до оформлення</summary><ul><li>Шрифт Times New Roman 14 пт, міжрядковий інтервал 1,5.</li><li>Поля: ліве 30 мм, праве 10–15 мм, верхнє і нижнє 20 мм.</li><li>Абзацний відступ 1,25 см, вирівнювання за шириною.</li><li>Нумерація сторінок угорі праворуч, титул рахується, але не нумерується.</li><li>Це поширений стандарт — пріоритет завжди має методичка твого закладу.</li></ul></details>
-    <details><summary>Як підготувати доповідь на 5–7 хвилин</summary><ul><li>Актуальність і мета — 1 хвилина.</li><li>Об'єкт, предмет, методи — 30 секунд.</li><li>Головні результати з цифрами — 3–4 хвилини, по слайду на результат.</li><li>Висновки і рекомендації — 1 хвилина.</li><li>Прорепетируй уголос із таймером мінімум тричі.</li></ul></details>
-    <details><summary>Які питання найчастіше ставить комісія</summary><ul><li>Чому обрали саме цю тему і в чому її актуальність?</li><li>Що нового у вашій роботі?</li><li>Які методи дослідження використали і чому?</li><li>Як можна застосувати ваші висновки на практиці?</li><li>Що б ви зробили інакше, якби починали заново?</li></ul></details>
-  </div>
 
-  <h2 style="margin-top:56px" id="para">Перефразування тексту — безкоштовно</h2>
+</div></section>
+<section data-view="para"><div class="wrap band">
+  <nav class="subnav" aria-label="Корисне"><a href="#resources">← Усе корисне</a><a href="#dstu">📚 Джерела за ДСТУ</a><a href="#para">✨ Перефразування</a><a href="#phrases">🗣 Наукові фрази</a><a href="/metodyky/">🧪 Методики</a><a href="#defense">🎓 Захист</a></nav>
+  <h2 class="h2stk">Перефразування тексту — безкоштовно</h2>
   <p class="lead">Встав речення чи абзац зі своєї роботи — ШІ-редактор перепише його науковіше, простіше чи іншими словами. До 1 500 символів за раз, 5 разів на день.</p>
   <div class="panel">
     <div class="seg" id="paraMode" role="group" aria-label="Як переписати" style="margin-bottom:12px;flex-wrap:wrap">
@@ -720,8 +733,12 @@ html[data-mode=light] .ph{color:#b25e00!important}
     <p class="small" style="margin-top:12px">Обов'язково перечитай результат: ШІ може помилитися в терміні чи змісті. Не встав особисті дані. Текст обробляє ШІ-сервіс Anthropic, ми його не зберігаємо. Потрібно вичитати всю роботу? <a href="#order" style="font-weight:800">Замов редагування</a> 🦫</p>
   </div>
 
-  <h2 style="margin-top:56px" id="slovnyk">Словник науковця: фрази для курсової й диплома</h2>
-  <p class="lead">Готові звороти для кожної частини роботи — від актуальності до висновків. Натисни на фразу, щоб скопіювати. А нижче — штампи, через які текст звучить шаблонно, і чим їх замінити.</p>
+
+</div></section>
+<section data-view="phrases"><div class="wrap band">
+  <nav class="subnav" aria-label="Корисне"><a href="#resources">← Усе корисне</a><a href="#dstu">📚 Джерела за ДСТУ</a><a href="#para">✨ Перефразування</a><a href="#phrases">🗣 Наукові фрази</a><a href="/metodyky/">🧪 Методики</a><a href="#defense">🎓 Захист</a></nav>
+  <h2 class="h2stk">Словник науковця: фрази для курсової й диплома</h2>
+  <p class="lead">Готові звороти для кожної частини роботи — від актуальності до висновків. Натисни на фразу, щоб скопіювати. Нижче — штампи, через які текст звучить шаблонно, і чим їх замінити.</p>
   <div class="panel">
     <input type="search" id="phQ" placeholder="Пошук: мета, висновок, проте…" aria-label="Пошук фраз" style="margin-bottom:12px">
     <div class="phchips" id="phCats" role="group" aria-label="Розділи словника"></div>
@@ -739,6 +756,28 @@ html[data-mode=light] .ph{color:#b25e00!important}
       <p class="small" style="margin-top:12px">Хочеш, щоб текст вичитали й зробили природнішим? <a href="#order" style="font-weight:800">Замов редагування</a> 🦫</p>
     </div>
   </div>
+
+</div></section>
+<section data-view="defense"><div class="wrap band">
+  <nav class="subnav" aria-label="Корисне"><a href="#resources">← Усе корисне</a><a href="#dstu">📚 Джерела за ДСТУ</a><a href="#para">✨ Перефразування</a><a href="#phrases">🗣 Наукові фрази</a><a href="/metodyky/">🧪 Методики</a><a href="#defense">🎓 Захист</a></nav>
+  <h2 class="h2stk">Підготовка до захисту</h2>
+  <p class="lead">Відмічай, що вже готово, — і переглянь поради щодо доповіді та питань комісії.</p>
+<div>
+    <div class="panel">
+      <h3>Чекліст готовності до захисту</h3>
+      <div class="prog"><div class="bar"><i id="clBar" style="width:0"></i></div><b id="clPct">0%</b></div>
+      <div class="cl" id="cl"></div>
+      <button class="btn ghost sm" type="button" id="clReset" style="margin-top:12px">Скинути</button>
+    </div>
+  </div>
+  <h2 style="margin-top:56px">Короткі поради</h2>
+  <div class="faq">
+    <details><summary>Типові вимоги до оформлення</summary><ul><li>Шрифт Times New Roman 14 пт, міжрядковий інтервал 1,5.</li><li>Поля: ліве 30 мм, праве 10–15 мм, верхнє і нижнє 20 мм.</li><li>Абзацний відступ 1,25 см, вирівнювання за шириною.</li><li>Нумерація сторінок угорі праворуч, титул рахується, але не нумерується.</li><li>Це поширений стандарт — пріоритет завжди має методичка твого закладу.</li></ul></details>
+    <details><summary>Як підготувати доповідь на 5–7 хвилин</summary><ul><li>Актуальність і мета — 1 хвилина.</li><li>Об'єкт, предмет, методи — 30 секунд.</li><li>Головні результати з цифрами — 3–4 хвилини, по слайду на результат.</li><li>Висновки і рекомендації — 1 хвилина.</li><li>Прорепетируй уголос із таймером мінімум тричі.</li></ul></details>
+    <details><summary>Які питання найчастіше ставить комісія</summary><ul><li>Чому обрали саме цю тему і в чому її актуальність?</li><li>Що нового у вашій роботі?</li><li>Які методи дослідження використали і чому?</li><li>Як можна застосувати ваші висновки на практиці?</li><li>Що б ви зробили інакше, якби починали заново?</li></ul></details>
+  </div>
+
+
 </div></section>
 </main>
 
@@ -926,7 +965,8 @@ let tt; const toast = m => { const t=$("toast"); t.textContent=m; t.classList.ad
 const plural = (n,a,b,c) => { const m=n%10,h=n%100; return m===1&&h!==11?a:(m>=2&&m<=4&&(h<10||h>=20))?b:c; };
 
 /* ---------- Роутинг за #хешем ---------- */
-const VIEWS = ["home","services","order","status","resources"];
+const VIEWS = ["home","services","order","status","resources","dstu","para","phrases","defense"];
+const RES_SUB = ["dstu","para","phrases","defense"];
 /* ---------- Лічильник відвідувань: без cookie, лише випадковий id вкладки ---------- */
 const TRK = (()=>{
   try{ if(new URLSearchParams(location.search).get("me")==="1") localStorage.setItem("chs_me","1"); }catch(_){}
@@ -947,7 +987,9 @@ function route(){
   const h = location.hash.slice(1);
   let v = VIEWS.includes(h) ? h : "home";
   document.querySelectorAll("[data-view]").forEach(s=>s.classList.toggle("on", s.dataset.view===v));
-  document.querySelectorAll(".links a,.tabs a").forEach(a=>{ if(a.getAttribute("href")==="#"+v) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  const nv = RES_SUB.includes(v) ? "resources" : v;
+  document.querySelectorAll(".links a,.tabs a").forEach(a=>{ if(a.getAttribute("href")==="#"+nv) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  document.querySelectorAll(".subnav a").forEach(a=>{ if(a.getAttribute("href")==="#"+v) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   window.scrollTo(0,0);
   if(v==="status"){ renderMine(); cabOpen(); }
   TRK("visit"); TRK("page", v);

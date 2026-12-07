@@ -38,13 +38,15 @@ input[type=search]{width:100%;min-height:50px;padding:0 18px;border-radius:16px;
 .cta .btn{background:#fff;color:#141414}
 .note{color:var(--mut);font-size:14px;max-width:80ch}
 footer{border-top:1px solid var(--line);margin-top:40px;padding:24px 0 40px;color:var(--mut);font-size:14px}
+.subnav{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}.subnav a{border:1px solid var(--line);border-radius:999px;padding:7px 13px;font:700 13px Manrope,sans-serif;text-decoration:none;color:var(--mut)}.subnav a[aria-current=page]{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
 .empty{color:var(--mut);padding:20px 0}
 </style>
 </head>
 <body>
 <header><div class="wrap"><a class="logo" href="/">чілсесія</a><div style="display:flex;gap:8px"><a class="btn ghost" href="/#resources">Корисне</a><a class="btn" href="/#order">Замовити</a></div></div></header>
 <main class="wrap">
-  <h1>Психологічні методики з текстом українською</h1>
+  <nav class="subnav" aria-label="Корисне"><a href="/#resources">← Усе корисне</a><a href="/#dstu">📚 Джерела за ДСТУ</a><a href="/#para">✨ Перефразування</a><a href="/#phrases">🗣 Наукові фрази</a><a href="/metodyky/" aria-current="page">🧪 Методики</a><a href="/#defense">🎓 Захист</a></nav>
+  <h1 style="margin-top:18px">Психологічні методики з текстом українською</h1>
   <p class="lead">Методики для курсової чи диплома з українськими адаптаціями — з автором, тим, що вимірює, і посиланням на повний текст. Без російських і радянських джерел. Каталог поповнюється.</p>
   <div class="tools">
     <input type="search" id="q" placeholder="Пошук: тривожність, самооцінка, стрес, Розенберг…" aria-label="Пошук методики">

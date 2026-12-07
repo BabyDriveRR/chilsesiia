@@ -283,7 +283,7 @@ code{background:var(--s3);padding:2px 6px;border-radius:6px;font-size:13px;overf
 
     <!-- ЗАЯВКИ -->
     <section data-view="orders">
-      <div class="top"><h1>Заявки</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn acc sm" id="newOrderBtn" type="button">+ Нова заявка</button><button class="btn ghost sm" id="refresh" type="button">↻ Оновити</button></div></div>
+      <div class="top"><h1>Заявки</h1><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn acc sm" id="newOrderBtn" type="button">+ Нова заявка</button><button class="btn sm" id="sendWorkBtn" type="button">📤 Надіслати роботу</button><button class="btn ghost sm" id="refresh" type="button">↻ Оновити</button></div></div>
       <div id="billAlert"></div>
       <div class="kpis" id="kpis"></div>
       <div class="bar">
@@ -832,6 +832,7 @@ const HELP = [
   ["Відгуки", "Коли заявка переходить на етап «Готово до захисту», клієнт отримує прохання оцінити 1–5 (у бот або листом із посиланням у кабінет), може написати відгук і дозволити показ на сайті. Меню «Відгуки»: середня оцінка, усі відгуки, галочка «Показувати на сайті» (лише для тих, хто дозволив). Показані відгуки з'являються на головній сторінці сайту."],
   ["Клієнт платить сам у кабінеті", "У кабінеті на сайті біля заявки є блок «💳 Оплата»: кнопка «Оплатити передоплату» (або «Оплатити залишок»), QR-код, кнопка «Оплатити в банку» й реквізити з копіюванням. Там же клієнт бачить статус кожної частини: «не оплачено» / «⏳ перевіряємо» / «✓ отримано». Після оплати клієнт тисне «✅ Я оплатив(ла)» — у чат заявки приходить повідомлення, а тобі сповіщення. Перевір надходження в банку й познач оплату в картці заявки → «Оплата» → «Позначити отриманою» — тоді в кабінеті клієнта з'явиться ✓."],
   ["Автоматичне підтвердження оплат (monobank)", "Коли monobank підключено (Налаштування → «Оплати підтверджуються самі»), кожен вхідний платіж на рахунок ФОП бот перевіряє: шукає в призначенні номер замовлення («№920414» чи просто 920414) і сам позначає передоплату, а якщо вона вже є — другу частину. Тобі в Telegram — «💰 Оплата 565 ₴ за №… надійшла», клієнту — «Передоплату отримано», у кабінеті — «✓ отримано». Якщо сума відрізняється від очікуваної — буде «⚠️ перевір суму». Платіж без номера замовлення бот не чіпає й просить позначити вручну. Ключ monobank дає лише перегляд виписки — переказувати гроші ним не можна."],
+  ["Як надіслати клієнту готову роботу чи план", "Кнопка «📤 Надіслати роботу» — угорі на сторінці «Заявки» або в картці заявки над чатом. Вкажи номер заявки (підкаже зі списку), обери, що надсилаєш (план, розділ, дослідження, готова робота, правки, фінальна версія, доповідь), додай файли. Етап заявки й текст повідомлення підставляться самі — їх можна змінити. Після «Надіслати» файл з’явиться клієнту в Кабінеті, прийде в Telegram (якщо він там) і листом на пошту, а етап заявки зміниться. Якщо клієнт ще не доплатив, а ти надсилаєш готову чи фінальну роботу — форма попередить."],
   ["Як змінити дані заявки", "Відкрий заявку → розділ «Про роботу» → «✏️ Змінити дані». Можна змінити ім'я й контакт клієнта, предмет, напрям, тему, обсяг, дату захисту, унікальність, послуги, суму й коментар. Сума сама не перераховується, поки не зміниш послуги, напрям чи дату захисту або не натиснеш «Порахувати». Якщо до захисту менше 7 днів — ціна ×1,2, менше 3 днів — ×1,5 (як на сайті й у боті; погодинні послуги без надбавки) — тож погоджену ціну випадково не зіб'єш. Якщо оплату автору не міняли вручну, вона оновиться разом із сумою. Клієнту нічого не надсилається — про зміни напиши йому в чат."],
   ["ШІ відповідає клієнтам у чаті", "У чатах заявок (кабінет на сайті й Telegram) клієнту спершу відповідає 🤖 ШІ-помічник: пояснює етапи, оплату, терміни й формат роботи за цією довідкою, уточнює та сам записує в заявку тему, обсяг, дату захисту, базу дослідження й вимоги (нотатки з позначкою 🤖 — у полі нотаток). Ціни називає лише «від» і каже, що остаточну суму підтвердить менеджер. Якщо питання поза довідкою, про знижку, повернення, скаргу чи нестандартне — ШІ кличе менеджера: тобі в Telegram приходить «🙋 Потрібна допомога менеджера», а в адмінці чат позначено 🙋 і він у фільтрі «Чекають відповіді». Клієнт теж може натиснути «Покликати менеджера». Щойно менеджер пише в чат — ШІ в цій заявці замовкає; повернути його можна кнопкою над чатом. Загальний вимикач — Налаштування → «ШІ відповідає клієнтам»."],
   ["Мої платежі й нагадування про оплату", "Фінанси → «Мої платежі»: домен, DNS nic.ua, ЄСВ, єдиний податок — з датою, сумою й посиланням, де оплатити. За 14, 7, 3, 1 день і в день оплати бот пише власнику в Telegram, а вгорі «Заявок» з'являється жовта плашка. Після оплати натисни «✓ Оплачено» — дата перенесеться на наступний період. Там само видно, скільки місця зайнято в Supabase (файли з 1 ГБ, база з 500 МБ); з 80% — попередження, час на тариф Pro (~25 $/міс). Бачить лише власник."],
@@ -1041,6 +1042,7 @@ document.addEventListener("click",e=>{ const b=e.target.closest("#aiBar [data-ai
 function chatSecHtml(o){
   const pref = o.contact_pref==="site" ? "💬 чат на сайті" : o.contact_pref==="telegram" ? "✈️ Telegram" : "";
   return `<div class="sec"><h3>Чат з клієнтом ${pref?`<span class="small" style="font-weight:600">зручніше: ${pref}${o.client_email?" · "+esc(o.client_email):""}</span>`:""}</h3>
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="btn sm" type="button" data-sendwork>📤 Надіслати роботу (файл + етап)</button></div>
     <div id="aiBar">${aiBarHtml(o)}</div>
     <div class="chat" id="chatBox"><p class="small">Завантаження…</p></div>
     <form class="chatf" id="chatF"><textarea id="chatT" maxlength="4000" placeholder="Написати клієнту…" aria-label="Повідомлення"></textarea>
@@ -1361,6 +1363,56 @@ $("myPwSave").onclick = async ()=>{ const v=$("myPw").value; if(v.length<8){ toa
 
 /* ---------- Нова заявка вручну (особисті, знайомі тощо) ---------- */
 const CHANNELS = ["Особисто","Знайомі","Instagram","TikTok","Telegram","Google / пошук","Друг або знайомі","Одногрупники / викладач","Інше"];
+/* ---------- Надіслати роботу клієнту: файл + повідомлення + етап ---------- */
+const SEND_KINDS = [
+  ["plan","📝 План роботи",3,"Готовий план роботи 📝 Переглянь, будь ласка, і погодь його з науковим керівником. Якщо будуть зауваження — напиши сюди, виправимо."],
+  ["part","📄 Розділ / частина роботи",5,"Надсилаємо готову частину роботи 📄 Переглянь і, якщо треба, покажи керівнику. Зауваження пиши сюди."],
+  ["research","📊 Дослідження / результати",5,"Готова практична частина — дослідження й результати 📊 Переглянь, будь ласка. Якщо щось уточнити — пиши сюди."],
+  ["full","🎓 Готова робота",6,"Робота готова 🎉 Переглянь і віддай на перевірку керівнику. Правки за зауваженнями керівника — безкоштовно до захисту, просто надішли їх сюди."],
+  ["fixes","✏️ Правки готові",6,"Правки внесено ✏️ Надсилаємо оновлену версію. Якщо керівник дасть ще зауваження — пиши, доопрацюємо."],
+  ["final","✅ Фінальна версія до захисту",7,"Фінальна версія роботи ✅ Усе готово до захисту! Успіхів — ти впораєшся 🦫"],
+  ["slides","🎤 Доповідь і презентація",-1,"Надсилаємо доповідь і презентацію до захисту 🎤 Перечитай уголос кілька разів — так буде легше виступати."],
+  ["other","📎 Інший файл",-1,""],
+];
+function openSendWork(pre){
+  openId = null;
+  const act = orders.filter(o=>!o.archived).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
+  $("drawer").innerHTML = `
+    <div class="dh"><div><h2>📤 Надіслати роботу клієнту</h2><p class="small">Файл піде клієнту в чат заявки — у Кабінет на сайті, у Telegram і на пошту. Етап заявки зміниться сам.</p></div><button class="x" type="button" id="dClose" aria-label="Закрити">✕</button></div>
+    <form id="swForm">
+    <div class="sec"><label for="swNo">Номер заявки *</label><input id="swNo" list="swList" required inputmode="numeric" placeholder="Напр. 277456" value="${pre?esc(pre.no):""}" autocomplete="off">
+      <datalist id="swList">${act.map(o=>`<option value="${esc(o.no)}">${esc(o.name||"")} · ${esc(o.subject||o.topic||"")}</option>`).join("")}</datalist>
+      <div class="small" id="swWho" style="margin-top:6px"></div></div>
+    <div class="sec"><label for="swKind">Що надсилаєте *</label><select id="swKind">${SEND_KINDS.map(k=>`<option value="${k[0]}">${k[1]}</option>`).join("")}</select></div>
+    <div class="sec"><label for="swSt">Етап заявки після надсилання</label><select id="swSt"><option value="-1">— не змінювати —</option>${STAGES.map((x,i)=>`<option value="${i}">${i+1}. ${x}</option>`).join("")}</select></div>
+    <div class="sec"><label for="swFile">Файли *</label><input id="swFile" type="file" multiple required><div class="small" style="margin-top:4px">До 20 МБ кожен. Назва файлу збережеться.</div></div>
+    <div class="sec"><label for="swMsg">Повідомлення клієнту</label><textarea id="swMsg" rows="5" maxlength="4000"></textarea><div class="small" style="margin-top:4px">Можна змінити. Якщо це перше повідомлення від команди в заявці — на початок додасться привітання.</div></div>
+    <div id="swWarn"></div>
+    <div class="sec" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn acc" type="submit" id="swGo">📤 Надіслати клієнту</button><button class="btn ghost" type="button" id="swCancel">Скасувати</button></div>
+    </form>`;
+  $("drawer").classList.add("on"); $("scrim").hidden = false;
+  $("dClose").onclick = $("swCancel").onclick = pre ? ()=>openOrder(pre.id) : closeOrder;
+  const find = () => orders.find(o=>String(o.no)===$("swNo").value.trim());
+  const kind = () => SEND_KINDS.find(k=>k[0]===$("swKind").value);
+  const upd = () => { const o = find(), k = kind();
+    $("swWho").innerHTML = o ? `👤 <b>${esc(o.name||"")}</b> · ${esc(o.subject||"")} ${o.topic?"· "+esc(o.topic):""} · зараз: <b>${esc(STAGES[o.status]||"")}</b>` : ($("swNo").value.trim() ? "<span style='color:#ff6b6b'>Заявку з таким номером не знайдено</span>" : "");
+    const rest = o ? Math.max(0, (+o.total||0) - paid(o)) : 0;
+    $("swWarn").innerHTML = o && (k[0]==="full"||k[0]==="final") && rest>0 ? `<div class="sec" style="background:rgba(255,200,0,.12);border-radius:12px;padding:12px">⚠️ Клієнт ще не доплатив <b>${fmt(rest)}</b>. Надіслати можна, але зазвичай фінальний файл — після повної оплати.</div>` : ""; };
+  const setKind = () => { const k = kind(); $("swSt").value = String(k[2]); if(!$("swMsg").dataset.touched) $("swMsg").value = k[3]; upd(); };
+  $("swMsg").addEventListener("input", ()=>{ $("swMsg").dataset.touched = "1"; });
+  $("swKind").onchange = setKind; $("swNo").oninput = upd; setKind();
+  $("swForm").onsubmit = async e => { e.preventDefault(); const o = find(); if(!o){ toast("Перевір номер заявки"); return; }
+    const files = [...$("swFile").files]; if(!files.length){ toast("Додай файл"); return; }
+    const b = $("swGo"); b.disabled = true; b.textContent = "Надсилаю…";
+    let body = $("swMsg").value.trim();
+    try{ if(LIVE){ const { count } = await sb.from("messages").select("id",{count:"exact",head:true}).eq("order_id",o.id).eq("sender","staff"); if(!count && typeof greeting==="function") body = (greeting()+" "+body).trim(); } }catch(_){}
+    const m = await MSG.send(o, body, files);
+    if(!m){ b.disabled = false; b.textContent = "📤 Надіслати клієнту"; return; }
+    const st = +$("swSt").value;
+    if(st>=0 && st!==o.status) await DB.update(o.id,{ status: st });
+    toast(`Надіслано клієнту ✓${st>=0&&st!==o.status?" · етап: "+STAGES[st]:""}`);
+    refreshAll(); openOrder(o.id); };
+}
 function openNewOrder(E){
   E = E && E.id ? E : null; // E — заявка для редагування
   openId = E ? E.id : null;
@@ -1443,6 +1495,8 @@ function openNewOrder(E){
   setTimeout(()=>$("noName").focus(), 50);
 }
 $("newOrderBtn").onclick = openNewOrder;
+$("sendWorkBtn").onclick = ()=>openSendWork();
+document.addEventListener("click",e=>{ if(!e.target.closest("[data-sendwork]")) return; const o=orders.find(x=>x.id===openId); if(o) openSendWork(o); });
 
 /* ---------- Команда: рейтинг і хто за що відповідає ---------- */
 function renderTeamPage(){

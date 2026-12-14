@@ -27,7 +27,7 @@ html{scroll-behavior:smooth;scroll-padding-top:80px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 a{color:inherit}button{font-family:inherit}
 .wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
-.band{padding:clamp(40px,6vw,80px) 0}
+.band{padding-block:clamp(40px,6vw,80px)}
 h1,h2,h3{margin:0;line-height:1.08;text-wrap:balance;font-weight:800;letter-spacing:-.02em}
 h1{font-size:clamp(36px,5.6vw,60px)}
 h2{font-size:clamp(28px,3.8vw,42px);margin-bottom:10px}
@@ -74,7 +74,7 @@ header{position:sticky;top:0;z-index:30;background:rgba(11,11,12,.85);backdrop-f
 @keyframes fade{from{opacity:0;transform:translateY(6px)}}
 @media(prefers-reduced-motion:reduce){[data-view].on{animation:none}html{scroll-behavior:auto}.pulse{animation:none!important}}
 /* hero */
-.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:48px;align-items:center;padding:clamp(36px,5vw,72px) 0}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:48px;align-items:center;padding-block:clamp(36px,5vw,72px)}
 .pill{display:inline-flex;gap:8px;align-items:center;padding:7px 14px;border-radius:999px;background:var(--s2);font-size:14px;font-weight:600;color:var(--mut);margin-bottom:20px}
 .pill b{color:var(--ok)}
 .hero .lead{margin:20px 0 28px}
@@ -424,7 +424,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
       <span class="pill"><b>●</b> Менеджер щодня 9:00–22:00 · бот 24/7</span>
       <h1>Твоя робота. Наша підтримка — до самого захисту</h1>
       <p class="lead">Допомагаємо школярам і студентам самостійно написати курсову, диплом чи проєкт: пояснюємо, перевіряємо, редагуємо, оформлюємо і готуємо до захисту. Ти знаєш свою роботу — і впевнено її захищаєш.</p>
-      <div class="cta"><a class="btn acc" href="#order">Замовити</a><a class="btn ghost" href="#services">Обрати допомогу</a></div>
+      <div class="cta"><a class="btn acc" href="#order">Замовити</a><a class="btn ghost" href="#services">Обрати допомогу</a><a class="btn ghost" href="https://t.me/chilsesiia?text=%D0%9F%D1%80%D0%B8%D0%B2%D1%96%D1%82%21%20%D0%A5%D0%BE%D1%87%D1%83%20%D0%B4%D1%96%D0%B7%D0%BD%D0%B0%D1%82%D0%B8%D1%81%D1%8F%20%D1%86%D1%96%D0%BD%D1%83.%20%D0%A0%D0%BE%D0%B1%D0%BE%D1%82%D0%B0%3A%20" target="_blank" rel="noopener">💬 Спитати ціну в Telegram</a></div>
       <div class="facts">
         <div><b>15 хв</b><span>відповідь на заявку</span></div>
         <div><b>0 грн</b><span>доповідь і презентація</span></div>
@@ -794,7 +794,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
   <div class="socials">
     <a href="https://t.me/chilsesiia" target="_blank" rel="noopener" aria-label="Менеджер у Telegram"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.3 18.7 19.4c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13 1.4 11.5c-1-.3-1.1-1 .2-1.5L20.6 2.7c.9-.3 1.6.2 1.3 1.6z"/></svg><span>Менеджер<small>@chilsesiia</small></span></a>
     <a href="https://t.me/chilsesiia_bot" target="_blank" rel="noopener" aria-label="Бот у Telegram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg><span>Бот 24/7<small>@chilsesiia_bot</small></span></a>
-    <a href="https://www.instagram.com/chilsesiia/" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg><span>Instagram<small>@chilsesiia</small></span></a>
+    <a href="https://www.instagram.com/chii.sesiia/" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg><span>Instagram<small>@chii.sesiia</small></span></a>
     <a href="https://www.tiktok.com/@chilsesiia" target="_blank" rel="noopener" aria-label="TikTok"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 2h-3.3v13.3a2.9 2.9 0 1 1-2.1-2.8V9.1a6.3 6.3 0 1 0 5.4 6.2V8.6a7.9 7.9 0 0 0 4.4 1.3V6.6a4.5 4.5 0 0 1-4.4-4.6z"/></svg><span>TikTok<small>@chilsesiia</small></span></a>
     <a href="mailto:chilsesiia@gmail.com" aria-label="Пошта"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg><span>Пошта<small>chilsesiia@gmail.com</small></span></a>
   </div>

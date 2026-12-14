@@ -678,7 +678,7 @@ html[data-mode=light] .ph{color:#b25e00!important}
   <h2 class="h2stk"><img class="stk" data-stk="sleep" alt="">Корисне — безкоштовно</h2>
   <p class="lead">Інструменти, які допоможуть написати й захистити роботу самому. Обери, що потрібно:</p>
   <div class="hub">
-    <a class="hubc" href="#dstu"><span class="hi">📚</span><b>Оформлення джерел за ДСТУ</b><span>Генератор посилань для списку літератури: книга, стаття, сайт.</span></a>
+    <a class="hubc" href="#dstu"><span class="hi">📚</span><b>Джерела за темою і ДСТУ</b><span>Підбір літератури за темою роботи + генератор посилань.</span></a>
     <a class="hubc" href="#para"><span class="hi">✨</span><b>Перефразування тексту</b><span>ШІ перепише абзац науковіше, простіше чи іншими словами.</span></a>
     <a class="hubc" href="#phrases"><span class="hi">🗣</span><b>Наукові фрази</b><span>Словник зворотів для курсової й диплома + штампи, яких варто уникати.</span></a>
     <a class="hubc" href="/metodyky/"><span class="hi">🧪</span><b>Психологічні методики</b><span>Українські адаптації з посиланням на повний текст методики.</span></a>
@@ -695,8 +695,24 @@ html[data-mode=light] .ph{color:#b25e00!important}
 </div></section>
 <section data-view="dstu"><div class="wrap band">
   <nav class="subnav" aria-label="Корисне"><a href="#resources">← Усе корисне</a><a href="#dstu">📚 Джерела за ДСТУ</a><a href="#para">✨ Перефразування</a><a href="#phrases">🗣 Наукові фрази</a><a href="/metodyky/">🧪 Методики</a><a href="#defense">🎓 Захист</a></nav>
-  <h2 class="h2stk">Оформлення джерел за ДСТУ 8302:2015</h2>
-  <p class="lead">Заповни поля — і отримай готове посилання для списку літератури.</p>
+  <h2 class="h2stk">Джерела: підбір літератури і ДСТУ</h2>
+  <p class="lead">Впиши тему — і отримай список літератури з нашої бази, вже за алфавітом і оформлений за ДСТУ 8302:2015. Або оформи власне джерело в генераторі нижче.</p>
+      <div class="panel" id="litPanel">
+        <h3>Підбір літератури за темою</h3>
+        <div class="fields">
+          <div class="full"><label for="litQ">Тема роботи або ключові слова</label><input id="litQ" type="text" maxlength="200" placeholder="Напр.: критичне мислення на уроках англійської" autocomplete="off"></div>
+          <div><label for="litN">Скільки джерел</label><select id="litN"><option>10</option><option>15</option><option selected>20</option><option>25</option><option>30</option><option>40</option></select></div>
+          <div><label for="litY">Роки видання</label><select id="litY"><option value="0">Будь-які</option><option value="5" selected>Останні 5 років</option><option value="10">Останні 10 років</option></select></div>
+          <div class="full"><label for="litL">Мова джерел</label><select id="litL"><option value="all" selected>Українські й іноземні</option><option value="uk">Лише українські</option><option value="en">Лише іноземні</option></select></div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" id="litGo">📚 Підібрати джерела</button><span class="small" id="litInfo"></span></div>
+        <div id="litRes" hidden style="margin-top:16px">
+          <div class="small" id="litMsg" style="margin-bottom:10px"></div>
+          <ol class="out" id="litList" aria-live="polite" style="padding-left:30px;line-height:1.55;overflow-wrap:anywhere"></ol>
+          <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;align-items:center"><button class="btn sm" type="button" id="litCopy">Скопіювати список</button><a class="btn ghost sm" id="litMore" href="https://t.me/chilsesiia" target="_blank" rel="noopener">💬 Підібрати ще під мою тему</a></div>
+          <p class="small" style="margin-top:12px">⚠️ Це підбірка для ознайомлення. Перш ніж вставити джерело в роботу, відкрий і переглянь його: керівник може спитати, про що там. Звір оформлення з вимогами своєї методички.</p>
+        </div>
+      </div>
       <div class="panel">
         <h3>Генератор посилань за ДСТУ 8302:2015</h3>
         <div class="seg" id="refType" role="group" aria-label="Тип джерела" style="margin-bottom:14px;width:100%">
@@ -995,6 +1011,52 @@ function route(){
   TRK("visit"); TRK("page", v);
 }
 window.addEventListener("hashchange", route);
+/* ---------- Підбір літератури за темою (база /lit.json) ---------- */
+(()=>{
+  const q=$("litQ"); if(!q) return;
+  let DB=null, loading=null;
+  const STOP=new Set("та і й в у на з із зі до для як що при під від над про чи або його її їх це цей ця ці який яка які яке між через щодо після поміж аспекти аспект особливості особливість проблеми проблема питання сучасні сучасний сучасна сучасних роль вплив розвиток розвитку дослідження умовах умови засоби засобами процесі процес основні основи теоретичні теоретичний практичні the and of in on for to with a an".split(" "));
+  const norm=t=>t.toLowerCase().replace(/[’'ʼ`]/g,"").replace(/ё/g,"е");
+  const toks=t=>norm(t).replace(/https?:\/\/\S+/g," ").match(/[a-zа-яіїєґ]+/g)||[];
+  const pref=w=>{const b=w.replace(/[аяоеєиіїуюйь]+$/,"");const r=b.length>=4?b:w;return r.slice(0,5);};
+  const load=()=>loading||(loading=fetch("/lit.json",{cache:"force-cache"}).then(r=>r.json()).then(a=>{DB=a.map(([t,y])=>{const tt=t.replace(/\b(URL|DOI):\s*\S+/g," ").replace(/\(дата звернення[^)]*\)/g," ");return {t,y,en:/^[A-Za-z]/.test(t),w:toks(tt)}});return DB;}));
+  const coll=new Intl.Collator("uk",{sensitivity:"base"});
+  const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return p(d.getDate())+"."+p(d.getMonth()+1)+"."+d.getFullYear();};
+  const fix=t=>t.replace(/\(дата звернення:[^)]*\)/,"(дата звернення: "+today()+")").replace(/\(date of access:[^)]*\)/i,"(дата звернення: "+today()+")");
+  let last=[];
+  async function go(){
+    const qs=[...new Set(toks(q.value).filter(w=>w.length>=4&&!STOP.has(w)))].map(pref);
+    if(!qs.length){toast("Впиши тему роботи — хоча б одне слово з 4+ літер");q.focus();return;}
+    $("litGo").disabled=true; $("litInfo").textContent="Шукаю…";
+    try{ await load(); }catch(_){ $("litInfo").textContent="Не вдалося завантажити базу. Спробуй ще раз."; $("litGo").disabled=false; return; }
+    const N=+$("litN").value, Y=+$("litY").value, L=$("litL").value, now=new Date().getFullYear();
+    const pool=DB.filter(d=>(!Y||d.y>=now-Y)&&(L==="all"||(L==="en")===d.en));
+    const df=qs.map(p=>pool.reduce((c,d)=>c+(d.w.some(w=>w.startsWith(p))?1:0),0));
+    const scored=[];
+    for(const d of pool){ let m=0,sc=0; qs.forEach((p,i)=>{ if(d.w.some(w=>w.startsWith(p))){ m++; sc+=Math.log(1+pool.length/(1+df[i])); } }); if(m) scored.push({d,m,sc}); }
+    const total=qs.reduce((t,p,i)=>t+Math.log(1+pool.length/(1+df[i])),0);
+    const by=(a,b)=>b.sc-a.sc||b.d.y-a.d.y;
+    const exact=scored.filter(x=>x.sc>=0.6*total).sort(by);
+    const near=exact.length<N?scored.filter(x=>x.sc<0.6*total&&x.sc>=0.45*total).sort(by):[];
+    const pick=exact.concat(near).slice(0,N); const nNear=Math.max(0,pick.length-exact.length);
+    last=pick.map(x=>x.d).sort((a,b)=>(a.en-b.en)||coll.compare(a.t,b.t));
+    $("litGo").disabled=false; $("litInfo").textContent="";
+    $("litRes").hidden=false;
+    const ol=$("litList"); ol.innerHTML="";
+    last.forEach(d=>{const li=document.createElement("li");li.textContent=fix(d.t);li.style.marginBottom="8px";ol.appendChild(li);});
+    const msg=$("litMsg");
+    if(!last.length) msg.innerHTML="У нашій базі поки немає джерел на цю тему. Спробуй інші слова (наприклад, головне поняття теми) або напиши менеджеру — підберемо під твою тему.";
+    else if(last.length<N) msg.textContent=`Знайшли ${last.length} з ${N} — більше на цю тему в базі поки немає. Спробуй інші ключові слова, розшир роки або напиши менеджеру.`;
+    else msg.textContent=`Підібрали ${last.length} ${plural(last.length,"джерело","джерела","джерел")}: за алфавітом, спершу українські, потім іноземні.`;
+    if(last.length&&nNear) msg.textContent+=` Частина (${nNear}) — дотичні до теми, перевір, чи підходять.`;
+    $("litMore").href="https://t.me/chilsesiia?text="+encodeURIComponent("Привіт! Потрібно підібрати джерела. Тема: "+q.value.trim());
+    TRK("page","lit");
+  }
+  $("litGo").addEventListener("click",go);
+  q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();go();}});
+  $("litCopy").addEventListener("click",()=>{ const t=last.map((d,i)=>(i+1)+". "+fix(d.t)).join("\n"); navigator.clipboard.writeText(t).then(()=>toast("Список скопійовано"),()=>toast("Не вдалося скопіювати")); });
+})();
+
 
 /* ---------- Реферальний код ---------- */
 let myCode = store.get("refCode",null);  // справжній код приходить із Кабінету (my_ref_code)

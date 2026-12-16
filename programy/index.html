@@ -69,18 +69,28 @@ html[data-mode=light] header{background:rgba(247,241,230,.88)}
 html[data-mode=light] .free{color:#2f7d4a}
 .art p,.art li{color:var(--ink)}
 .art code,.kbd{color:var(--ink)}
-.modebtn{width:42px;height:42px;border-radius:50%;border:0;background:var(--s2);color:var(--ink);font-size:18px;cursor:pointer;flex:none}
+.themebtn{width:42px;height:42px;border-radius:50%;border:0;background:var(--s2);color:var(--ink);cursor:pointer;display:grid;place-items:center;flex:none}
+.themebtn svg{width:20px;height:20px}
+.theme-pop{position:fixed;z-index:60;background:var(--s1);border:1px solid var(--line);border-radius:22px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);width:260px;font-family:Manrope,system-ui,sans-serif;color:var(--ink)}
+.theme-pop[hidden]{display:none}
+.theme-pop h4{margin:0 0 10px;font-size:14px;color:var(--mut);font-weight:700}
+.sw{display:flex;gap:10px;margin-bottom:14px}
+.sw button{width:40px;height:40px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0}
+.sw button[aria-pressed=true]{border-color:var(--ink)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.modes button{min-height:40px;border-radius:999px;border:0;background:var(--s2);color:var(--ink);font:700 14px Manrope,sans-serif;cursor:pointer}
+.modes button[aria-pressed=true]{background:var(--acc);color:var(--on-acc)}
 .mchoose{position:fixed;z-index:80;top:76px;right:16px;width:min(280px,calc(100vw - 32px));background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);font-family:Manrope,system-ui,sans-serif;color:var(--ink);animation:mch .25s ease}
 .mchoose b{display:block;font-size:16px;margin-bottom:4px}.mchoose p{margin:0 0 12px;color:var(--mut);font-size:13px}
 .mchoose .r{display:flex;gap:8px}.mchoose button{flex:1;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--ink);font:700 15px Manrope,sans-serif;cursor:pointer}
-.mchoose button:hover{outline:2px solid var(--acc)}
+.mchoose button[aria-pressed=true]{border-color:var(--acc);outline:2px solid var(--acc)}
 @media(max-width:480px){header .btn.ghost{display:none}header .btn{padding:0 14px}}
 @keyframes mch{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 </style>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Які програми потрібні для дипломної роботи?", "acceptedAnswer": {"@type": "Answer", "text": "Залежить від спеціальності: психологам і педагогам — jamovi або JASP для статистики, економістам — Excel, Gretl або R, математикам — LaTeX, айтівцям — VS Code і draw.io для діаграм. Оформлення тексту майже всюди — Word за ДСТУ."}}, {"@type": "Question", "name": "Чим замінити SPSS безкоштовно?", "acceptedAnswer": {"@type": "Answer", "text": "jamovi або JASP. Вони рахують ті самі методи (кореляції, t-тест, ANOVA, регресію, альфу Кронбаха) і видають таблиці, які можна вставити в роботу."}}, {"@type": "Question", "name": "Чим замінити MATLAB безкоштовно?", "acceptedAnswer": {"@type": "Answer", "text": "GNU Octave — у ньому працює майже той самий код, що й у MATLAB."}}, {"@type": "Question", "name": "Чи можете ви зробити обробку результатів за мене?", "acceptedAnswer": {"@type": "Answer", "text": "Так. Чілсесія робить обробку даних у jamovi, JASP, R, Gretl чи Excel: таблиці, графіки, скріншоти з програми й пояснення результатів для практичної частини."}}]}</script>
 </head>
 <body>
-<header><div class="wrap"><a class="logo" href="/" style="display:flex;align-items:center;gap:10px"><img src="/logo.webp" alt="" width="38" height="38" style="object-fit:contain">чілсесія</a><div style="display:flex;gap:8px;align-items:center"><button class="modebtn" type="button" id="modeBtn" aria-label="Денний або нічний режим">🌗</button><a class="btn ghost" href="/#resources">Корисне</a><a class="btn" href="/#order">Замовити</a></div></div></header>
+<header><div class="wrap"><a class="logo" href="/" style="display:flex;align-items:center;gap:10px"><img src="/logo.webp" alt="" width="38" height="38" style="object-fit:contain">чілсесія</a><div style="display:flex;gap:8px;align-items:center"><button class="themebtn" type="button" id="themeBtn" aria-label="Кольори сайту" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.6-1.3-.6-2.1 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg></button><a class="btn ghost" href="/#resources">Корисне</a><a class="btn" href="/#order">Замовити</a></div></div></header>
 <main class="wrap">
 <nav class="subnav" aria-label="Корисне"><a href="/#resources" onclick="if(document.referrer.indexOf(location.origin)===0){history.back();return false}">← Назад</a><a href="/#dstu">📚 Готові джерела</a><a href="/#para">✨ Перефразування</a><a href="/#phrases">🗣 Наукові фрази</a><a href="/metodyky/">🧪 Методики</a><a href="/programy/" aria-current="page">🛠 Програми</a><a href="/#defense">🎓 Захист</a></nav>
 <p class="crumbs"><a href="/">Головна</a> › Програми</p>
@@ -98,11 +108,23 @@ html[data-mode=light] .free{color:#2f7d4a}
 <h3>Які програми потрібні для дипломної роботи?</h3><p>Залежить від спеціальності: психологам і педагогам — jamovi або JASP для статистики, економістам — Excel, Gretl або R, математикам — LaTeX, айтівцям — VS Code і draw.io для діаграм. Оформлення тексту майже всюди — Word за ДСТУ.</p><h3>Чим замінити SPSS безкоштовно?</h3><p>jamovi або JASP. Вони рахують ті самі методи (кореляції, t-тест, ANOVA, регресію, альфу Кронбаха) і видають таблиці, які можна вставити в роботу.</p><h3>Чим замінити MATLAB безкоштовно?</h3><p>GNU Octave — у ньому працює майже той самий код, що й у MATLAB.</p><h3>Чи можете ви зробити обробку результатів за мене?</h3><p>Так. Чілсесія робить обробку даних у jamovi, JASP, R, Gretl чи Excel: таблиці, графіки, скріншоти з програми й пояснення результатів для практичної частини.</p>
 </article>
 </main>
-<script>(function(){var r=document.documentElement;function set(m){try{localStorage.setItem("zalik_mode",JSON.stringify(m))}catch(e){}r.setAttribute("data-mode",m)}
-var b=document.getElementById("modeBtn");if(b)b.onclick=function(){set(r.getAttribute("data-mode")==="light"?"dark":"light")};
-var has=null;try{has=localStorage.getItem("zalik_mode")}catch(e){has="x"}
-if(!has){var c=document.createElement("div");c.className="mchoose";c.setAttribute("role","dialog");c.setAttribute("aria-label","Вибір режиму");
-c.innerHTML='<b>Який режим тобі зручніший?</b><p>Змінити можна будь-коли кнопкою 🌗 угорі.</p><div class="r"><button type="button" data-m="dark">🌙 Нічний</button><button type="button" data-m="light">☀️ Денний</button></div>';
-c.onclick=function(e){var t=e.target.closest("[data-m]");if(t){set(t.getAttribute("data-m"));c.remove()}};setTimeout(function(){document.body.appendChild(c)},500)}})();</script>
+<div class="theme-pop" id="themePop" hidden role="dialog" aria-label="Кольори сайту"><h4>Колір</h4><div class="sw" id="sw"><button type="button" data-acc="coral" aria-label="Корал" style="background:#ff5c5c"></button><button type="button" data-acc="lime" aria-label="Лайм" style="background:#a6e22e"></button><button type="button" data-acc="violet" aria-label="Фіолет" style="background:#8a6cff"></button><button type="button" data-acc="capy" aria-label="Капібара" style="background:#d3863f"></button></div><h4>Режим</h4><div class="modes" id="modes"><button type="button" data-mode="dark">🌙 Ніч</button><button type="button" data-mode="light">☀️ День</button></div></div>
+<script>(function(){var r=document.documentElement;
+function g(k,d){try{var v=localStorage.getItem("zalik_"+k);return v?JSON.parse(v):d}catch(e){return d}}
+function s(k,v){try{localStorage.setItem("zalik_"+k,JSON.stringify(v))}catch(e){}}
+function apply(){var a=g("acc","coral"),m=g("mode","dark");r.setAttribute("data-acc",a);r.setAttribute("data-mode",m);
+[].forEach.call(document.querySelectorAll("#sw button"),function(b){b.setAttribute("aria-pressed",b.getAttribute("data-acc")===a)});
+[].forEach.call(document.querySelectorAll("#modes button,.mchoose [data-m]"),function(b){b.setAttribute("aria-pressed",(b.getAttribute("data-mode")||b.getAttribute("data-m"))===m)})}
+var btn=document.getElementById("themeBtn"),pop=document.getElementById("themePop");
+function place(){var q=btn.getBoundingClientRect();pop.style.top=(q.bottom+8)+"px";pop.style.left=Math.max(8,Math.min(innerWidth-268,q.right-260))+"px"}
+btn.addEventListener("click",function(e){e.stopPropagation();pop.hidden=!pop.hidden;if(!pop.hidden)place()});
+pop.addEventListener("click",function(e){e.stopPropagation();var a=e.target.closest("[data-acc]"),m=e.target.closest("[data-mode]");if(a)s("acc",a.getAttribute("data-acc"));if(m)s("mode",m.getAttribute("data-mode"));apply()});
+document.addEventListener("click",function(){pop.hidden=true});
+var asked=null;try{asked=sessionStorage.getItem("zalik_asked")}catch(e){asked="1"}
+if(!asked){var c=document.createElement("div");c.className="mchoose";c.setAttribute("role","dialog");c.setAttribute("aria-label","Вибір режиму");
+c.innerHTML='<b>Який режим тобі зручніший?</b><p>Змінити можна будь-коли кнопкою з палітрою вгорі.</p><div class="r"><button type="button" data-m="dark">🌙 Нічний</button><button type="button" data-m="light">☀️ Денний</button></div>';
+c.addEventListener("click",function(e){e.stopPropagation();var t=e.target.closest("[data-m]");if(!t)return;s("mode",t.getAttribute("data-m"));try{sessionStorage.setItem("zalik_asked","1")}catch(_){}apply();c.remove()});
+setTimeout(function(){document.body.appendChild(c);var h=document.querySelector("body > header");if(h)c.style.top=(h.getBoundingClientRect().bottom+8)+"px";apply()},400)}
+apply()})();</script>
 <footer><div class="wrap">© 2026 Чілсесія · chilsesiia.com.ua · <a href="/programy/">Програми</a> · <a href="/metodyky/">Методики</a></div></footer>
 </body></html>

@@ -322,10 +322,12 @@ html[data-mode=light] .promise.green{background:linear-gradient(135deg,#e6f4dc,#
 html[data-mode=light] .warn{background:#fff1d6!important;color:#7a4b00!important}
 html[data-mode=light] .stk{filter:drop-shadow(0 8px 14px rgba(80,50,20,.18))}
 html[data-mode=light] header{background:rgba(247,241,230,.85)}
+html[data-mode=light] .tabs{background:rgba(255,250,242,.95)}
+html[data-mode=light] .phone{--bg:#0b0b0c;--s1:#161618;--s2:#1f1f22;--s3:#2a2a2f;--line:#2a2a2e;--ink:#fff;--mut:#9a9aa1;color:var(--ink);color-scheme:dark}
 .mchoose{position:fixed;z-index:80;top:84px;right:16px;width:min(280px,calc(100vw - 32px));background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.35);animation:mch .25s ease}
 .mchoose b{display:block;font-size:16px;margin-bottom:4px}.mchoose p{margin:0 0 12px;color:var(--mut);font-size:13px}
 .mchoose .r{display:flex;gap:8px}.mchoose button{flex:1;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--ink);font:700 15px Manrope,sans-serif;cursor:pointer}
-.mchoose button:hover{outline:2px solid var(--acc)}
+.mchoose button:hover{outline:2px solid var(--acc)}.mchoose button[aria-pressed=true]{border-color:var(--acc);outline:2px solid var(--acc)}
 @keyframes mch{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 .themebtn{width:44px;height:44px;border-radius:50%;border:0;background:var(--s2);color:var(--ink);cursor:pointer;display:grid;place-items:center;flex:none}
 .themebtn svg{width:20px;height:20px}
@@ -1709,11 +1711,12 @@ $("promoGo").addEventListener("click",()=>$("promo").close());
 $("promo").querySelector('[data-doc="offer"]').addEventListener("click",()=>$("promo").close());
 $("promo").addEventListener("close",()=>{ store.set("promoSeen",true); setTimeout(runTips,400); });
 function afterMode(){ if(!store.get("promoSeen",false)) setTimeout(openPromo, 600); else setTimeout(runTips, 500); }
-if(store.get("mode",null)===null){
+let asked=null; try{ asked=sessionStorage.getItem("zalik_asked"); }catch(_){ asked="1"; }
+if(!asked){
   const c=document.createElement("div"); c.className="mchoose"; c.setAttribute("role","dialog"); c.setAttribute("aria-label","Вибір режиму");
   c.innerHTML='<b>Який режим тобі зручніший?</b><p>Змінити можна будь-коли кнопкою з палітрою вгорі.</p><div class="r"><button type="button" data-m="dark">🌙 Нічний</button><button type="button" data-m="light">☀️ Денний</button></div>';
-  c.addEventListener("click",e=>{ e.stopPropagation(); const t=e.target.closest("[data-m]"); if(!t) return; store.set("mode",t.dataset.m); applyTheme(); c.remove(); afterMode(); });
-  setTimeout(()=>{ document.body.append(c); const h=document.querySelector('body > header'); if(h) c.style.top=(h.getBoundingClientRect().bottom+8)+'px'; },500);
+  c.addEventListener("click",e=>{ e.stopPropagation(); const t=e.target.closest("[data-m]"); if(!t) return; store.set("mode",t.dataset.m); try{ sessionStorage.setItem("zalik_asked","1"); }catch(_){} applyTheme(); c.remove(); afterMode(); });
+  setTimeout(()=>{ document.body.append(c); const h=document.querySelector('body > header'); if(h) c.style.top=(h.getBoundingClientRect().bottom+8)+'px'; const cur=store.get('mode','dark'); c.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===cur)); },500);
 } else afterMode();
 
 }

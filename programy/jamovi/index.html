@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="uk" data-acc="violet">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кореляція в jamovi: покрокова інструкція українською (Пірсон, Спірмен) — Чілсесія</title>
+<meta name="description" content="Як порахувати кореляцію Пірсона чи Спірмена в jamovi для курсової або дипломної: підготовка даних, перевірка нормальності, читання результату й готовий приклад опису.">
+<link rel="canonical" href="https://chilsesiia.com.ua/programy/jamovi/">
+<meta property="og:type" content="article"><meta property="og:title" content="Кореляція в jamovi: покрокова інструкція українською (Пірсон, Спірмен) — Чілсесія"><meta property="og:description" content="Як порахувати кореляцію Пірсона чи Спірмена в jamovi для курсової або дипломної: підготовка даних, перевірка нормальності, читання результату й готовий приклад опису."><meta property="og:url" content="https://chilsesiia.com.ua/programy/jamovi/"><meta property="og:locale" content="uk_UA">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0c;--s1:#161618;--s2:#1f1f22;--line:#2a2a2e;--ink:#fff;--mut:#9a9aa1;--acc:#8a6cff;--acc2:#b39cff;--on-acc:#fff;--tint:rgba(138,108,255,.16);--r:22px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif}
+a{color:inherit}.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;height:64px}
+.logo{font:800 20px Unbounded,Manrope,sans-serif;text-decoration:none;letter-spacing:-.02em}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 18px;border-radius:999px;border:0;background:var(--acc);color:var(--on-acc);font:700 15px Manrope,sans-serif;text-decoration:none;cursor:pointer}
+.btn.ghost{background:var(--s2);color:var(--ink)}
+h1{font:800 clamp(28px,4.5vw,46px)/1.1 Unbounded,Manrope,sans-serif;letter-spacing:-.02em;margin:40px 0 12px}
+.lead{color:var(--mut);max-width:70ch;font-size:17px;margin:0 0 22px}
+.tools{display:flex;flex-direction:column;gap:12px;margin-bottom:20px}
+input[type=search]{width:100%;min-height:50px;padding:0 18px;border-radius:16px;border:1px solid var(--line);background:var(--s1);color:var(--ink);font:16px Manrope,sans-serif}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:8px 14px;font:700 14px Manrope,sans-serif;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:8px}
+.card h2{font-size:18px;line-height:1.3;margin:0}
+.meta{font-size:14px;color:var(--mut)}.meta b{color:var(--ink);font-weight:700}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tags span{background:var(--tint);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+.links{display:flex;flex-direction:column;gap:6px;margin-top:auto;padding-top:8px}
+.links a{display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--s2);text-decoration:none;font-weight:700;font-size:14px}
+.links a:hover{outline:2px solid var(--acc)}
+.cta{margin:34px 0;background:radial-gradient(140% 160% at 100% 0%,var(--acc2) 0%,var(--acc) 45%,color-mix(in srgb,var(--acc) 55%,#000) 100%);color:var(--on-acc);border-radius:var(--r);padding:26px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.cta h3{margin:0 0 4px;font-size:20px}.cta p{margin:0;opacity:.9}
+.cta .btn{background:#fff;color:#141414}
+.note{color:var(--mut);font-size:14px;max-width:80ch}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:24px 0 40px;color:var(--mut);font-size:14px}
+.subnav{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}.subnav a{border:1px solid var(--line);border-radius:999px;padding:7px 13px;font:700 13px Manrope,sans-serif;text-decoration:none;color:var(--mut)}.subnav a[aria-current=page]{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.empty{color:var(--mut);padding:20px 0}
+
+.art{max-width:780px}
+.art h2{font:800 24px/1.2 Manrope,sans-serif;margin:38px 0 12px}
+.art h3{font-size:19px;margin:24px 0 8px}
+.art p,.art li{color:#d6d6db}
+.art ol,.art ul{padding-left:22px}.art li{margin:6px 0}
+.art code,.kbd{background:var(--s2);border:1px solid var(--line);border-radius:8px;padding:1px 7px;font-size:14px;color:#fff}
+.tip{background:var(--tint);border-left:3px solid var(--acc);border-radius:12px;padding:14px 16px;margin:16px 0}
+.tbl{width:100%;border-collapse:collapse;margin:14px 0;font-size:15px}
+.tbl th,.tbl td{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:top}
+.tbl th{color:var(--mut);font-size:13px;text-transform:uppercase;letter-spacing:.03em}
+.tblwrap{overflow-x:auto}
+.pills{display:flex;flex-wrap:wrap;gap:6px}.pills span{background:var(--tint);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
+.free{display:inline-block;background:color-mix(in srgb,#2ecc71 16%,transparent);color:#7ee2a8;border-radius:999px;padding:5px 12px;font-weight:700;font-size:13px}
+.crumbs{font-size:14px;color:var(--mut);margin-top:22px}.crumbs a{color:var(--mut)}
+.art pre code{background:none;border:0;padding:0;white-space:pre-wrap;word-break:break-word;font-size:13px}
+.toc{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:16px 20px;margin:18px 0}
+.toc ol{margin:6px 0 0}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "HowTo", "name": "Як порахувати кореляцію в jamovi", "inLanguage": "uk", "tool": [{"@type": "HowToTool", "name": "jamovi"}], "step": [{"@type": "HowToStep", "name": "Завантаж jamovi", "text": "Зайди на jamovi.org → Download і встанови версію для свого комп’ютера (Windows, macOS, Linux). Програма безкоштовна, реєстрація не потрібна."}, {"@type": "HowToStep", "name": "Підготуй дані", "text": "У Excel чи Google Таблицях: один рядок — один респондент, один стовпець — одна змінна (наприклад, «Тривожність», «Самооцінка»). У першому рядку — назви змінних, без об’єднаних клітинок. Збережи як .xlsx або .csv."}, {"@type": "HowToStep", "name": "Відкрий файл у jamovi", "text": "Натисни ☰ (меню зліва вгорі) → Open → Browse і вибери свій файл. Дані з’являться в таблиці."}, {"@type": "HowToStep", "name": "Перевір тип змінних", "text": "Двічі клацни на назву стовпця. Для балів за шкалами має стояти Continuous (неперервна), для статі чи групи — Nominal. Якщо тип неправильний, кореляція не порахується."}, {"@type": "HowToStep", "name": "Перевір нормальність розподілу", "text": "Analyses → Exploration → Descriptives. Перенеси змінні вправо, розгорни Statistics і постав галочку Shapiro-Wilk. Якщо p > 0,05 — розподіл не відрізняється від нормального, якщо p ≤ 0,05 — відрізняється."}, {"@type": "HowToStep", "name": "Порахуй кореляцію", "text": "Analyses → Regression → Correlation Matrix. Перенеси змінні у праве поле. Нормальний розподіл → Pearson, ненормальний або порядкові дані → Spearman. Постав галочки Report significance і Flag significant correlations."}, {"@type": "HowToStep", "name": "Прочитай результат", "text": "У таблиці для кожної пари змінних є коефіцієнт (r для Пірсона, ρ (rho) для Спірмена) і p-value. Зірочки * означають статистично значущий зв’язок."}, {"@type": "HowToStep", "name": "Встав у роботу", "text": "Скопіюй таблицю (правий клік → Copy) у Word і опиши результат словами (приклад нижче). Для скріншоту — клавіша PrtSc або «Ножиці» у Windows."}]}</script>
+</head>
+<body>
+<header><div class="wrap"><a class="logo" href="/">чілсесія</a><div style="display:flex;gap:8px"><a class="btn ghost" href="/#resources">Корисне</a><a class="btn" href="/#order">Замовити</a></div></div></header>
+<main class="wrap">
+<nav class="subnav" aria-label="Корисне"><a href="/#resources">← Усе корисне</a><a href="/#dstu">📚 Готові джерела</a><a href="/#para">✨ Перефразування</a><a href="/#phrases">🗣 Наукові фрази</a><a href="/metodyky/">🧪 Методики</a><a href="/programy/">🛠 Програми</a><a href="/#defense">🎓 Захист</a></nav>
+<p class="crumbs"><a href="/">Головна</a> › <a href="/programy/">Програми</a> › jamovi</p>
+<article class="art">
+<h1 style="margin-top:8px">Кореляція в jamovi: покрокова інструкція українською</h1>
+<p class="lead">Як порахувати кореляцію Пірсона чи Спірмена в jamovi для курсової або дипломної: від завантаження файлу до готового опису результатів. jamovi — безкоштовна заміна SPSS.</p>
+<div class="toc"><b>Зміст</b><ol><li><a href="#kroky">Покрокова інструкція</a></li><li><a href="#pirson">Пірсон чи Спірмен?</a></li><li><a href="#syla">Як оцінити силу зв’язку</a></li><li><a href="#opys">Як описати результат у роботі</a></li><li><a href="#pomylky">Типові помилки</a></li></ol></div>
+<h2 id="kroky">Покрокова інструкція</h2>
+<ol><li><b>Завантаж jamovi.</b> Зайди на jamovi.org → Download і встанови версію для свого комп’ютера (Windows, macOS, Linux). Програма безкоштовна, реєстрація не потрібна.</li><li><b>Підготуй дані.</b> У Excel чи Google Таблицях: один рядок — один респондент, один стовпець — одна змінна (наприклад, «Тривожність», «Самооцінка»). У першому рядку — назви змінних, без об’єднаних клітинок. Збережи як .xlsx або .csv.</li><li><b>Відкрий файл у jamovi.</b> Натисни ☰ (меню зліва вгорі) → Open → Browse і вибери свій файл. Дані з’являться в таблиці.</li><li><b>Перевір тип змінних.</b> Двічі клацни на назву стовпця. Для балів за шкалами має стояти Continuous (неперервна), для статі чи групи — Nominal. Якщо тип неправильний, кореляція не порахується.</li><li><b>Перевір нормальність розподілу.</b> Analyses → Exploration → Descriptives. Перенеси змінні вправо, розгорни Statistics і постав галочку Shapiro-Wilk. Якщо p > 0,05 — розподіл не відрізняється від нормального, якщо p ≤ 0,05 — відрізняється.</li><li><b>Порахуй кореляцію.</b> Analyses → Regression → Correlation Matrix. Перенеси змінні у праве поле. Нормальний розподіл → Pearson, ненормальний або порядкові дані → Spearman. Постав галочки Report significance і Flag significant correlations.</li><li><b>Прочитай результат.</b> У таблиці для кожної пари змінних є коефіцієнт (r для Пірсона, ρ (rho) для Спірмена) і p-value. Зірочки * означають статистично значущий зв’язок.</li><li><b>Встав у роботу.</b> Скопіюй таблицю (правий клік → Copy) у Word і опиши результат словами (приклад нижче). Для скріншоту — клавіша PrtSc або «Ножиці» у Windows.</li></ol>
+<h2 id="pirson">Пірсон чи Спірмен?</h2>
+<div class="tblwrap"><table class="tbl"><thead><tr><th></th><th>Пірсон (r)</th><th>Спірмен (ρ)</th></tr></thead><tbody>
+<tr><td>Коли</td><td>Обидві змінні кількісні й розподілені нормально</td><td>Розподіл ненормальний, є викиди або дані порядкові (ранги, оцінки 1–5)</td></tr>
+<tr><td>Що показує</td><td>Лінійний зв’язок</td><td>Монотонний зв’язок (одне зростає — інше теж зростає чи спадає)</td></tr>
+<tr><td>У jamovi</td><td>Pearson</td><td>Spearman</td></tr></tbody></table></div>
+<div class="tip">💡 Якщо в роботі невелика вибірка (до 30 осіб) або результати опитувальників, Спірмен зазвичай безпечніший вибір — і його рідше «переробляють» викладачі.</div>
+<h2 id="syla">Як оцінити силу зв’язку</h2>
+<p>Найчастіше в українських роботах використовують таку шкалу (за модулем коефіцієнта):</p>
+<ul><li>до 0,3 — слабкий зв’язок;</li><li>0,3–0,7 — помірний;</li><li>понад 0,7 — сильний.</li></ul>
+<p>Знак показує напрям: «+» — обидві змінні зростають разом, «−» — коли одна зростає, інша спадає. Перевір, яку шкалу радить твоя кафедра: деякі методички ділять на 0,1 / 0,3 / 0,5 (за Коеном).</p>
+<h2 id="opys">Як описати результат у роботі</h2>
+<div class="tip">«За результатами кореляційного аналізу (коефіцієнт кореляції Спірмена) встановлено статистично значущий помірний від’ємний зв’язок між рівнем тривожності та самооцінкою (ρ = −0,46; p &lt; 0,01). Тобто що вищий рівень тривожності в досліджуваних, то нижча їхня самооцінка».</div>
+<p>Обов’язково вкажи: який коефіцієнт, його значення, p-value, силу й напрям зв’язку і що це означає змістовно. І пам’ятай: кореляція показує зв’язок, а не причину.</p>
+<h2 id="pomylky">Типові помилки</h2>
+<ul>
+<li>Пірсон для ненормальних даних — перевір нормальність (крок 5).</li>
+<li>Змінні з типом Nominal — кореляція не рахується або рахується неправильно.</li>
+<li>«Кореляція доводить, що тривожність знижує самооцінку» — ні, вона показує лише зв’язок.</li>
+<li>Лише таблиця без опису словами — викладачі майже завжди повертають на доопрацювання.</li>
+<li>Десяткова крапка замість коми в українському тексті: у роботі пиши 0,46, а не 0.46.</li>
+</ul>
+<div class="cta"><div><h3>Немає часу розбиратися з jamovi? 💜</h3><p>Зробимо кореляційний аналіз за тебе: таблиці, скріншоти з jamovi й опис результатів для практичної частини.</p></div><a class="btn" href="https://t.me/chilsesiia?text=%D0%9F%D1%80%D0%B8%D0%B2%D1%96%D1%82%21%20%D0%9F%D0%BE%D1%82%D1%80%D1%96%D0%B1%D0%BD%D0%B0%20%D0%BE%D0%B1%D1%80%D0%BE%D0%B1%D0%BA%D0%B0%20%D1%80%D0%B5%D0%B7%D1%83%D0%BB%D1%8C%D1%82%D0%B0%D1%82%D1%96%D0%B2%20%D1%83%20jamovi%20%D0%B4%D0%BB%D1%8F%20%D1%80%D0%BE%D0%B1%D0%BE%D1%82%D0%B8.%20%D0%A2%D0%B5%D0%BC%D0%B0%3A%20" target="_blank" rel="noopener">Замовити обробку</a></div>
+<p class="note">Інші безкоштовні програми для курсової й дипломної — на сторінці <a href="/programy/">«Програми за спеціальностями»</a>. Методики з текстом українською — у <a href="/metodyky/">каталозі методик</a>.</p>
+</article>
+</main>
+<footer><div class="wrap">© 2026 Чілсесія · chilsesiia.com.ua · <a href="/programy/">Програми</a> · <a href="/metodyky/">Методики</a></div></footer>
+</body></html>

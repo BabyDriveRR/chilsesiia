@@ -1,4 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://chilsesiia.com.ua/</loc><lastmod>2026-12-04</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://chilsesiia.com.ua/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://chilsesiia.com.ua/programy/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://chilsesiia.com.ua/programy/jamovi/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://chilsesiia.com.ua/programy/jasp/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://chilsesiia.com.ua/programy/r/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://chilsesiia.com.ua/programy/gretl/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://chilsesiia.com.ua/programy/octave/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://chilsesiia.com.ua/programy/latex/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://chilsesiia.com.ua/programy/drawio/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://chilsesiia.com.ua/programy/qgis/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://chilsesiia.com.ua/programy/zotero/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://chilsesiia.com.ua/programy/vscode/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://chilsesiia.com.ua/programy/libreoffice/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://chilsesiia.com.ua/metodyky/</loc><lastmod>2026-12-16</lastmod></url>
 </urlset>

@@ -126,6 +126,13 @@ header{position:sticky;top:0;z-index:30;background:rgba(11,11,12,.85);backdrop-f
 .seg{display:flex;background:var(--s2);border-radius:16px;padding:4px;gap:4px;width:fit-content;max-width:100%}
 .seg button{flex:1;min-height:44px;padding:0 18px;border:0;border-radius:12px;background:transparent;color:var(--mut);font:700 15px Manrope,sans-serif;cursor:pointer;white-space:nowrap}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.progs{margin-top:56px}
+.progs .grid{margin-top:20px}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}
+.pills span{padding:5px 11px;border-radius:999px;background:var(--tint);color:var(--ink);font-size:13px;font-weight:600}
+.progs .for{color:var(--mut);font-size:13px}
+.freebadge{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:6px 12px;border-radius:999px;background:color-mix(in srgb,#2ecc71 16%,transparent);color:#7ee2a8;font-size:13px;font-weight:700}
+.progs .note{margin-top:22px;color:var(--mut);font-size:15px}
 .svc{background:var(--s1);border-radius:var(--r);padding:22px;display:flex;flex-direction:column;gap:8px;border:1px solid transparent;transition:border-color .2s}
 .svc:hover{border-color:#34343a}
 .svc .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
@@ -530,6 +537,38 @@ html[data-mode=light] .ph{color:#b25e00!important}
     <button type="button" data-g="sch" aria-pressed="false">Школярам</button>
   </div>
   <div class="grid" id="svcGrid"></div>
+<div class="progs">
+  <h2>🛠 Програми, з якими працюємо</h2>
+  <p class="lead">Працюємо лише в безкоштовних і легальних програмах — тож і тобі нічого не треба купувати, щоб відкрити свої файли.</p>
+  <span class="freebadge">✓ Усі програми безкоштовні</span> <a class="btn ghost" href="/programy/" style="margin-left:8px">Усі програми за спеціальностями →</a>
+  <div class="grid">
+    <div class="svc"><div class="top"><h3>📊 Статистика й обробка результатів</h3></div>
+      <div class="pills"><span>jamovi</span><span>JASP</span><span>R / RStudio</span></div>
+      <p>Повна обробка даних: кореляції, t-тест, Манна-Вітні, ANOVA, регресія, альфа Кронбаха. Таблиці за APA, графіки, скріншоти з програми й пояснення, що означають результати.</p>
+      <div class="foot"><span class="for">Для: психологія, педагогіка, соцробота, медицина, менеджмент</span></div></div>
+    <div class="svc"><div class="top"><h3>📈 Економіка й фінанси</h3></div>
+      <div class="pills"><span>Gretl</span><span>R</span><span>LibreOffice Calc / Excel-файли</span></div>
+      <p>Фінансовий аналіз, регресія, прогнози й тренди. Файли з формулами, які відкриваються в Excel.</p>
+      <div class="foot"><span class="for">Для: економіка, фінанси, облік, менеджмент, логістика</span></div></div>
+    <div class="svc"><div class="top"><h3>📐 Математика, фізика, LaTeX</h3></div>
+      <div class="pills"><span>LaTeX (MiKTeX + TeXstudio)</span><span>GNU Octave</span><span>Python</span></div>
+      <p>Оформлення роботи з формулами в LaTeX — готовий PDF і файл, що відкривається в Overleaf. Розрахунки й графіки в Octave (аналог MATLAB).</p>
+      <div class="foot"><span class="for">Для: математика, фізика, IT</span></div></div>
+    <div class="svc"><div class="top"><h3>💻 IT і програмна частина</h3></div>
+      <div class="pills"><span>VS Code</span><span>Python, Java, C#, JS, SQL</span><span>draw.io</span></div>
+      <p>Програмна частина дипломної з поясненнями, UML, ER-діаграми бази даних, блок-схеми.</p>
+      <div class="foot"><span class="for">Для: комп’ютерні науки, ІПЗ, кібербезпека</span></div></div>
+    <div class="svc"><div class="top"><h3>🗺 Карти й схеми</h3></div>
+      <div class="pills"><span>QGIS</span><span>draw.io</span></div>
+      <p>Тематичні карти для географів і екологів, схеми процесів і структури організації.</p>
+      <div class="foot"><span class="for">Для: географія, екологія, менеджмент</span></div></div>
+    <div class="svc"><div class="top"><h3>📝 Для всіх</h3></div>
+      <div class="pills"><span>Word / LibreOffice</span><span>Zotero</span><span>Google Forms</span></div>
+      <p>Оформлення за ДСТУ, список літератури + бібліотека Zotero, анкети для емпіричної частини й обробка відповідей.</p>
+      <div class="foot"><span class="for">Для: усі спеціальності</span></div></div>
+  </div>
+  <p class="note">Потрібні розрахунки «як у SPSS»? Робимо в jamovi/JASP — ті самі методи й таблиці. Не бачиш своєї програми? <a href="https://t.me/chilsesiia?text=%D0%9F%D1%80%D0%B8%D0%B2%D1%96%D1%82%21%20%D0%A5%D0%BE%D1%87%D1%83%20%D0%B4%D1%96%D0%B7%D0%BD%D0%B0%D1%82%D0%B8%D1%81%D1%8F%2C%20%D1%87%D0%B8%20%D0%BF%D1%80%D0%B0%D1%86%D1%8E%D1%94%D1%82%D0%B5%20%D0%B7%20%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BE%D1%8E%3A%20" target="_blank" rel="noopener">Напиши нам у Telegram</a> — підкажемо, чи візьмемося 💬</p>
+</div>
 </div></section>
 
 <!-- ============ ЗАМОВЛЕННЯ ============ -->

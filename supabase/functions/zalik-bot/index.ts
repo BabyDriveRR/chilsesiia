@@ -492,6 +492,16 @@ const STAFF_COLS = "id,name,role,active,tg_chat_id,email,user_id";
 const JOB_COLS = "id,no,status,level,subject,topic,pages,items,ready,program,uniq,research,research_base,research_from,research_to,research_help,message,notes,deadline,defense,executor_pay,executor_id,approved,archived,exec_msgs";
 const ROLE_NAME: Record<string, string> = { owner: "власник", manager: "менеджер", executor: "виконавець" };
 const STAFF_MENU = { keyboard: [[{ text: "📋 Мої роботи" }, { text: "🆕 Вільні роботи" }]], resize_keyboard: true, is_persistent: true };
+// меню власника й менеджерів: роботи + адмінка + перехід у клієнтське меню для тесту
+const MANAGE_MENU = { keyboard: [[{ text: "📋 Мої роботи" }, { text: "🆕 Вільні роботи" }], [{ text: "🛠 Адмінка" }, { text: "👤 Меню клієнта" }]], resize_keyboard: true, is_persistent: true };
+// хто з команди пише: запис у staff або ADMIN_CHAT_ID (власниця)
+async function teamMember(chat: number) {
+  const me = await staffByChat(chat);
+  if (me) return me;
+  return String(chat) === cfg().admin ? { id: null, name: "Власниця", role: "owner" } : null;
+}
+const teamMenu = (me: any) => (me.role === "executor" ? STAFF_MENU : MANAGE_MENU);
+const adminKb = (): Kb | undefined => (cfg().site ? [[{ text: "🛠 Відкрити адмінку", url: cfg().site + "/admin.html" }]] : undefined);
 async function staffByChat(chat: number) {
   const r = await db(`staff?tg_chat_id=eq.${chat}&active=eq.true&select=${STAFF_COLS}`);
   return r.ok && r.data?.[0] ? r.data[0] : null;
@@ -805,15 +815,28 @@ async function onMessage(m: any) {
     const payload = text.split(/\s+/)[1] || "";
     if (payload && await deepLink(chat, payload, from)) return;
     await setState(chat, {});
-    const me = await staffByChat(chat);
-    if (me && me.role !== "owner") return send(chat, `👋 ${esc(me.name)}, ти в команді Чілсесії (${ROLE_NAME[me.role]}). Нові роботи приходитимуть сюди.`, undefined, { reply_markup: STAFF_MENU });
+    const me = await teamMember(chat);
+    if (me) return send(chat, `👋 ${esc(me.name)}, ти в команді Чілсесії (${ROLE_NAME[me.role]}).${me.role === "executor" ? " Нові роботи приходитимуть сюди." : "\n\n🛠 Адмінка — кнопка нижче.\n👤 «Меню клієнта» — подивитися бота очима клієнта (повернутися — /team)."}`, undefined, { reply_markup: teamMenu(me) });
     return send(chat, welcome(from.first_name || "друже"), undefined, { reply_markup: MENU });
+  }
+  if (text === "/team") {
+    const me = await teamMember(chat);
+    if (me) { await setState(chat, {}); return send(chat, "Меню команди 👇", undefined, { reply_markup: teamMenu(me) }); }
+  }
+  if (text === "🛠 Адмінка" || text === "/admin" || /^(дай\s+)?(посилання\s+на\s+)?адмінк/i.test(text)) {
+    const me = await teamMember(chat);
+    if (me && me.role !== "executor") return send(chat, "🛠 Адмінка Чілсесії:", adminKb());
+  }
+  if (text === "👤 Меню клієнта") {
+    const me = await teamMember(chat);
+    if (me) { await setState(chat, {}); return send(chat, "👤 Клієнтське меню — тестуй як клієнт. Повернутися в меню команди — /team", undefined, { reply_markup: MENU }); }
   }
   if (text === "/myid") return send(chat, `Твій Telegram ID: <code>${chat}</code>`);
   if (text === "/cancel" || text === "/menu") { await setState(chat, {}); return send(chat, "Меню 👇", undefined, { reply_markup: MENU }); }
   if (text === "📋 Мої роботи" || text === "🆕 Вільні роботи" || text === "/jobs") {
     const me = await staffByChat(chat);
     if (me) return staffJobs(chat, me, text.startsWith("🆕") ? "free" : "mine");
+    if (await teamMember(chat)) return send(chat, "Щоб брати роботи, підключи свій Telegram у команду: адмінка → «Команда» → кнопка Telegram біля свого імені.", adminKb());
     return send(chat, "Ця кнопка — для команди Чілсесії.", undefined, { reply_markup: MENU });
   }
   if (text === "🧾 Оформити заявку" || text === "/order") { const st: State = { step: "level", d: {} }; await setState(chat, st); return ask(chat, st, from); }
@@ -858,6 +881,11 @@ async function onMessage(m: any) {
   }
   if (s && s !== "support") return send(chat, "Скористайся кнопками вище або /cancel, щоб почати спочатку.");
 
+  // Вільне повідомлення від команди (не в режимі «Написати консультанту») — не пересилаємо як клієнтське
+  if (s !== "support") {
+    const me = await teamMember(chat);
+    if (me) return send(chat, "Ти в команді Чілсесії 🙂 Скористайся кнопками нижче." + (me.role !== "executor" ? " Адмінка — «🛠 Адмінка»." : ""), undefined, { reply_markup: teamMenu(me) });
+  }
   // Вільне повідомлення клієнта із заявкою → у чат заявки
   if (!(await staffByChat(chat)) && String(chat) !== c.admin && await clientToChat(chat, m, text)) {
     if (s === "support") await setState(chat, {});

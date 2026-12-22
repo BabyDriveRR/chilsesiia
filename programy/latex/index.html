@@ -151,5 +151,49 @@ c.innerHTML='<b>Який режим тобі зручніший?</b><p>Змін�
 c.addEventListener("click",function(e){e.stopPropagation();var t=e.target.closest("[data-m]");if(!t)return;s("mode",t.getAttribute("data-m"));try{sessionStorage.setItem("zalik_asked","1")}catch(_){}apply();c.remove()});
 setTimeout(function(){document.body.appendChild(c);var h=document.querySelector("body > header");if(h)c.style.top=(h.getBoundingClientRect().bottom+8)+"px";apply()},400)}
 apply()})();</script>
+<!--REPORT-->
+<style>
+.rep{max-width:1100px;margin:32px auto 0;padding:0 20px}
+.rep .rbox{border:1px dashed var(--line);border-radius:16px;padding:14px 18px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;color:var(--mut);font-size:14px}
+.rep .rbox b{color:var(--ink);font-weight:600}
+.rep .rbtn{margin-left:auto;background:none;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:8px 16px;font:inherit;cursor:pointer}
+.rep .rbtn:hover{border-color:var(--acc)}
+.rep form{display:none;width:100%;gap:10px;flex-direction:column;margin-top:4px}
+.rep.open form{display:flex}
+.rep textarea,.rep input{width:100%;box-sizing:border-box;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px}
+.rep textarea{min-height:90px;resize:vertical}
+.rep textarea:focus,.rep input:focus{outline:none;border-color:var(--acc)}
+.rep .rsend{align-self:flex-start;background:var(--acc);color:#fff;border:0;border-radius:999px;padding:10px 20px;font:inherit;font-weight:600;cursor:pointer}
+.rep .rsend:disabled{opacity:.6;cursor:default}
+.rep .rmsg{font-size:14px}
+.rep .rhp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+@media(max-width:600px){.rep .rbtn{margin-left:0}}
+</style>
+<section class="rep" id="report" aria-label="Повідомити про проблему">
+ <div class="rbox">
+  <span>🐞 <b>Щось не відкривається чи не працює?</b> Напишіть — ми швидко виправимо.</span>
+  <button type="button" class="rbtn" aria-expanded="false">Повідомити</button>
+  <form novalidate>
+   <textarea name="t" maxlength="1500" placeholder="Що саме не так? Наприклад: «не натискається кнопка Замовити на телефоні»" required></textarea>
+   <input name="c" maxlength="120" placeholder="Ваш Telegram або пошта — якщо хочете, щоб ми відповіли (необов'язково)">
+   <input name="hp" class="rhp" tabindex="-1" autocomplete="off" aria-hidden="true">
+   <button class="rsend" type="submit">Надіслати</button>
+   <div class="rmsg" role="status"></div>
+  </form>
+ </div>
+</section>
+<script>
+(function(){var r=document.getElementById("report");if(!r)return;var b=r.querySelector(".rbtn"),f=r.querySelector("form"),m=r.querySelector(".rmsg"),s=r.querySelector(".rsend");
+b.onclick=function(){var o=r.classList.toggle("open");b.setAttribute("aria-expanded",o);if(o)f.t.focus();};
+var SB=(typeof SUPABASE!=="undefined"&&SUPABASE.url)?SUPABASE:{url:"https://aedkvaiehistfoqvohib.supabase.co",anonKey:"sb_publishable_X4nT_dnQVbo8kLIsyLQHfA_dZG9hU0O"};
+var TG='<a href="https://t.me/chilsesiia" target="_blank" rel="noopener">Telegram @chilsesiia</a>';
+f.onsubmit=function(e){e.preventDefault();var t=f.t.value.trim();if(t.length<3){m.textContent="Опишіть, будь ласка, що саме не так";f.t.focus();return;}
+s.disabled=true;m.textContent="Надсилаємо…";
+fetch(SB.url.replace(/\/$/,"")+"/functions/v1/zalik-bot?api=report",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB.anonKey},
+body:JSON.stringify({text:t,contact:f.c.value.trim(),hp:f.hp.value,page:location.href,ua:navigator.userAgent+" · "+innerWidth+"×"+innerHeight})})
+.then(function(x){return x.json()}).then(function(j){if(j&&j.ok){f.reset();m.textContent="Дякуємо! Повідомлення надіслано 💜";}else{m.innerHTML=((j&&j.error)||"Не вдалося надіслати")+". Або напишіть нам у "+TG;}})
+.catch(function(){m.innerHTML="Не вдалося надіслати. Напишіть, будь ласка, у "+TG;}).then(function(){s.disabled=false;});};})();
+</script>
+<!--/REPORT-->
 <footer><div class="wrap">© 2026 Чілсесія · chilsesiia.com.ua · <a href="/programy/">Програми</a> · <a href="/metodyky/">Методики</a></div></footer>
 </body></html>

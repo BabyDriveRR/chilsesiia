@@ -1278,6 +1278,26 @@ async function setup() {
   return { webhook: a, commands: b, bot: me?.result?.username, webhook_url: url };
 }
 
+// ---------- Повідомлення про проблему на сайті (поле внизу сторінок) ----------
+const repHits = new Map<string, number[]>();
+async function reportApi(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (req.method !== "POST") return jres({ error: "method" }, 405);
+  const b = await req.json().catch(() => ({}));
+  if (b.hp) return jres({ ok: true });
+  const text = String(b.text || "").trim().slice(0, 1500);
+  if (text.length < 3) return jres({ error: "Опишіть, будь ласка, що саме не так" }, 200);
+  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "?";
+  const now = Date.now(), hits = (repHits.get(ip) || []).filter((t) => now - t < 36e5);
+  if (hits.length >= 5) return jres({ error: "Забагато повідомлень за годину — напишіть нам у Telegram @chilsesiia" }, 200);
+  hits.push(now); repHits.set(ip, hits);
+  const c = cfg();
+  if (!c.admin) return jres({ error: "Не вдалося надіслати" }, 200);
+  const page = String(b.page || "").slice(0, 300), contact = String(b.contact || "").trim().slice(0, 120), ua = String(b.ua || "").slice(0, 200);
+  const r = await send(c.admin, `🐞 <b>Повідомлення з сайту: щось не працює</b>\n\n${esc(text)}\n\n📄 ${esc(page)}` + (contact ? `\n📬 Контакт: ${esc(contact)}` : "") + (ua ? `\n📱 <i>${esc(ua)}</i>` : ""));
+  return jres(r && (r as any).ok === false ? { error: "Не вдалося надіслати" } : { ok: true });
+}
+
 // ---------- Точка входу ----------
 export async function handle(req: Request): Promise<Response> {
   const c = cfg();
@@ -1286,6 +1306,7 @@ export async function handle(req: Request): Promise<Response> {
     if (u.searchParams.get("api") === "user") return await userApi(req);
     if (u.searchParams.get("api") === "ask") return await askApi(req);
     if (u.searchParams.get("api") === "para") return await paraApi(req);
+    if (u.searchParams.get("api") === "report") return await reportApi(req);
     if (u.searchParams.get("api") === "ai") return await aiResumeApi(req);
     if (u.searchParams.get("api") === "mono") return await monoHook(req, u);
     if (u.searchParams.get("api") === "mono_setup") return await monoSetupApi(req);
